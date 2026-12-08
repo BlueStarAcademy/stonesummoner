@@ -12,26 +12,38 @@
 | 타깃 | Google Play AAB (Android Build Support) |
 | 어셈블리 | `StoneSummoner.Core` / `Combat` / `Board` / `Home` / `Data` / `Loop` / `UI` / `Net` |
 
-## 로컬에서 열기
+## 로컬 PC에서 열기
 
-1. [Unity Hub](https://unity.com/download) + Editor **6000.3.30f1** + **Android Build Support**
-2. Hub → **Open** → 리포의 `unity/StoneSummoner`
-3. Personal 라이선스 활성화 후 SampleScene 확인
-4. (선택) `Assets/Scripts/Core/GameBootstrap`를 씬에 붙여 부트 로그 확인
+1. [Unity Hub](https://unity.com/download) 설치 (Windows/macOS/Linux)
+2. Hub에서 Editor **6000.3.30f1** + **Android Build Support** 설치
+3. Hub → **Open** → 리포의 `unity/StoneSummoner`
+4. Personal 라이선스 활성화 후 SampleScene 확인
 
-## Cloud Agent / Linux CLI
+## Cloud Agent (이 VM)
 
-이 환경에는 Editor `6000.3.30f1`과 Android 모듈이 설치되어 있다.
+| 항목 | 경로 |
+|------|------|
+| Unity CLI | `~/.local/bin/unity` |
+| Unity Hub AppImage | `~/Applications/UnityHub.AppImage` (4.0.2) |
+| Editor | `~/Unity/Hub/Editor/6000.3.30f1` (+ Android) |
+
+**Hub GUI는 이 클라우드 데스크톱에서 GPU surface 초기화에 실패**한다 (Hub 4 GPUI / Vulkan·GL).  
+프로젝트 작업은 Hub 없이 CLI·Editor로 한다.
 
 ```bash
 export PATH="$HOME/.local/bin:$PATH"
-unity auth login --insecure-storage
-unity license activate --personal --accept-eula
-unity terms accept   # Editor Software Terms 수락 후
 unity open /workspace/unity/StoneSummoner
 ```
 
-라이선스가 없으면 Editor가 exit 198로 즉시 종료한다.
+Hub 바이너리만 다시 받을 때: `unity hub install`.
+
+## 본인 PC (권장)
+
+일상 작업은 **로컬 Unity Hub**를 쓴다.
+
+1. https://unity.com/download 에서 Hub 설치
+2. Editor **6000.3.30f1** + Android Build Support
+3. Open → 클론한 리포의 `unity/StoneSummoner`
 
 ## 도메인 매핑 (웹 → Unity)
 
