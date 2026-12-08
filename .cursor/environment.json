@@ -1,13 +1,13 @@
 {
   "name": "stonesummoner",
-  "install": "npm install",
+  "install": "npm install; export PATH=\"$HOME/.local/bin:$PATH\"; command -v unity >/dev/null || curl -fsSL https://unity.com/install.sh | bash",
   "terminals": [
     {
       "name": "api",
       "command": "npm run api"
     },
     {
-      "name": "web",
+      "name": "web-ref",
       "command": "npm run dev"
     }
   ]

@@ -1,0 +1,17 @@
+{
+    "name": "StoneSummoner.Board",
+    "rootNamespace": "StoneSummoner.Board",
+    "references": [
+        "StoneSummoner.Core",
+        "StoneSummoner.Data"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

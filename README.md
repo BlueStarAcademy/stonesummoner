@@ -1,11 +1,13 @@
 # StoneSummoner
 
-수집형 RPG — 서머너즈워식 성장 + 마법진 스톤소환 전투.  
-**PWA 웹앱**으로 실행·설치 가능.
+수집형 RPG — 서머너즈워식 성장 + 마법진 스톤소환 전투.
+
+**Unity 리메이크(진행 중):** 클라이언트는 [`unity/StoneSummoner`](unity/StoneSummoner) (URP 2D · Android AAB). 안내: [`docs/unity/README.md`](docs/unity/README.md).  
+**레거시 웹/PWA** (`apps/web`)는 참조·기존 배포용으로 유지.
 
 저장소: https://github.com/BlueStarAcademy/stonesummoner
 
-## 로컬 실행
+## 로컬 실행 (레거시 웹)
 
 ```bash
 npm install

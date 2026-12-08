@@ -1,0 +1,18 @@
+{
+    "name": "StoneSummoner.Combat",
+    "rootNamespace": "StoneSummoner.Combat",
+    "references": [
+        "StoneSummoner.Core",
+        "StoneSummoner.Data",
+        "StoneSummoner.Board"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

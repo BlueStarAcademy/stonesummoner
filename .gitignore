@@ -39,3 +39,43 @@ apps/web/android/captures/
 # Bulky battle BG PNG masters (WebP shipped)
 apps/web/public/art/battle/_src/
 apps/web/public/audio/_tmp/
+
+# Unity (unity/StoneSummoner)
+unity/**/[Ll]ibrary/
+unity/**/[Tt]emp/
+unity/**/[Oo]bj/
+unity/**/[Bb]uild/
+unity/**/[Bb]uilds/
+unity/**/[Ll]ogs/
+unity/**/[Uu]ser[Ss]ettings/
+unity/**/MemoryCaptures/
+unity/**/Recordings/
+unity/**/*.csproj
+unity/**/*.unityproj
+unity/**/*.sln
+unity/**/*.suo
+unity/**/*.tmp
+unity/**/*.user
+unity/**/*.userprefs
+unity/**/*.pidb
+unity/**/*.booproj
+unity/**/*.svd
+unity/**/*.pdb
+unity/**/*.mdb
+unity/**/*.opendb
+unity/**/*.VC.db
+unity/**/*.pidb.meta
+unity/**/*.pdb.meta
+unity/**/*.mdb.meta
+unity/**/sysinfo.txt
+unity/**/crashlytics-build.properties
+unity/**/.vs/
+unity/**/.gradle/
+unity/**/ExportedObj/
+unity/**/*.apk
+unity/**/*.aab
+unity/**/*.unitypackage
+unity/**/AssetStoreTools/
+# Keep Packages/manifest.json; ignore resolved lock noise if regenerated locally only when empty
+!unity/**/Packages/manifest.json
+

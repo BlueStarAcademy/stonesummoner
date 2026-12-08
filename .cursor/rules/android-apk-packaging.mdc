@@ -5,16 +5,18 @@ alwaysApply: true
 
 # Google Play / APK packaging
 
-**Goal:** Ship StoneSummoner on the Google Play Store. Client code and stack choices must stay packable into an Android **AAB/APK** (Capacitor wrapping the Vite+Pixi web client under `apps/web`).
+**Goal:** Ship StoneSummoner on the Google Play Store as an Android **AAB/APK**.
 
-## Rules
-1. **Prefer the current client path:** TypeScript + web (Vite / Pixi) that can be wrapped for Android. Do not introduce a second game client language (Unity C#, Flutter Dart, native Kotlin-only UI, etc.) unless the user explicitly requests a stack migration.
-2. **Before adding a language, runtime, or native dependency,** confirm it has a clear Android packaging path into the same APK/AAB. If it only works on desktop Node, Electron, or browser-desktop APIs, keep it out of the shippable client.
-3. **Split client vs server:** Play packaging applies to the **game client** (`apps/web`, shared `packages/*` used by the client). Backend/API (`server.mjs`, Postgres, Railway) may stay Node — do not assume the APK embeds the full server.
-4. **Mobile WebView constraints:** Avoid desktop-only APIs (unbounded window assumptions, hover-only UX, file paths, Node `fs` in client bundles). Touch-first, mobile viewport, and offline/PWA-friendly patterns stay the default.
-5. **Native plugins sparingly:** If Android capabilities are needed (IAP, push, back button, safe area), prefer Capacitor-compatible plugins over ad-hoc native modules. Document any new native bridge.
-6. **Store artifacts:** Target Play **AAB** for upload; APK is for local/sideload testing. Do not treat “works in desktop Chrome only” as done for release features.
-7. **Packaged API:** Capacitor builds must set `VITE_API_BASE` to the HTTPS API origin. Allow Capacitor origins via CORS (`CORS_ORIGINS` for extras). Cross-site session cookies use `SameSite=None; Secure`.
+## Active client path (Unity remake)
+
+1. **Primary game client:** Unity C# under `unity/StoneSummoner` (URP 2D, Android Build Support). Target Play **AAB** from Unity.
+2. **Legacy web client:** `apps/web` (Vite / Pixi / Capacitor) stays as **reference** during the remake — do not add new ship features there unless asked.
+3. **Split client vs server:** Play packaging applies to the Unity client. Backend/API (`server.mjs`, Postgres, Railway) may stay Node — the APK does not embed the full server.
+4. **Before adding a language, runtime, or native dependency** to the shippable client, confirm an Android packaging path into the same AAB/APK.
+5. **Mobile-first:** Touch UI, phone portrait/landscape as designed; avoid desktop-only assumptions in player-facing flows.
+6. **Native plugins sparingly:** Prefer Unity-supported / well-maintained Android plugins (IAP, push, etc.) over one-off native modules. Document any new bridge.
+7. **Store artifacts:** Play **AAB** for upload; APK for local/sideload testing.
+8. **Packaged API:** Point the Unity client at the HTTPS API origin. Keep CORS/`SameSite=None; Secure` compatible with the existing backend.
 
 ## When unsure
-Ask before adopting a new language or packaging approach. Default answer: keep TypeScript web client packable for Android.
+Default to the Unity Android client path under `unity/StoneSummoner`. Ask before reviving Capacitor as the ship target.

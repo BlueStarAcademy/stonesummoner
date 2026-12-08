@@ -1,0 +1,20 @@
+{
+    "name": "StoneSummoner.Loop",
+    "rootNamespace": "StoneSummoner.Loop",
+    "references": [
+        "StoneSummoner.Core",
+        "StoneSummoner.Data",
+        "StoneSummoner.Home",
+        "StoneSummoner.Combat",
+        "StoneSummoner.Board"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
