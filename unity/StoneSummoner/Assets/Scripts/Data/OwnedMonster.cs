@@ -37,9 +37,10 @@ namespace StoneSummoner.Data
 
         public RosterState()
         {
-            // Starter duo
-            Grant("flame_pup_fire", true);
-            Grant("leaf_sprite_wind", true);
+            MonsterCatalog.Ensure();
+            Grant("wolf_fighter_fire", true);
+            Grant("forest_sprite_wind", true);
+            Grant("cinder_imp_fire", true);
         }
 
         public OwnedMonster Grant(string monsterId, bool addToParty = false)
@@ -92,6 +93,15 @@ namespace StoneSummoner.Data
             Scrolls--;
             var def = MonsterCatalog.RollSummon();
             return Grant(def.Id, PartyUids.Count < 4);
+        }
+
+        public bool TryEnhance(string uid, int goldCost, ref int gold)
+        {
+            var m = Find(uid);
+            if (m == null || gold < goldCost) return false;
+            gold -= goldCost;
+            m.Level++;
+            return true;
         }
     }
 }

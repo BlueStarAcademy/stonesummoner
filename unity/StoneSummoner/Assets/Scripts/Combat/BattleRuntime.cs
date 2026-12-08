@@ -25,10 +25,17 @@ namespace StoneSummoner.Combat
         public bool WaitingForSkill => PendingActor != null && !Finished;
 
         public event Action Changed;
+        public string BattleBgId { get; }
 
-        public BattleRuntime(IReadOnlyList<OwnedMonster> party, int boardSize = 5)
+        public BattleRuntime(
+            IReadOnlyList<OwnedMonster> party,
+            int boardSize = 5,
+            IReadOnlyList<string> enemyIds = null,
+            int enemyLevel = 1,
+            string battleBgId = "map-01")
         {
-            Board = new BoardGrid(boardSize);
+            BattleBgId = string.IsNullOrEmpty(battleBgId) ? "map-01" : battleBgId;
+            Board = new BoardGrid(Mathf.Clamp(boardSize, 5, 9));
             Units.Add(BattleUnit.Summoner("ally_sum", "Summoner", TeamId.Ally, Element.Fire,
                 UnitStats.Make(1200, 200, 80, 100)));
 
@@ -39,12 +46,23 @@ namespace StoneSummoner.Combat
             }
             else
             {
-                Units.Add(BattleUnit.FromOwned(new OwnedMonster { Uid = "fallback1", MonsterId = "flame_pup_fire" }, TeamId.Ally));
-                Units.Add(BattleUnit.FromOwned(new OwnedMonster { Uid = "fallback2", MonsterId = "leaf_sprite_wind" }, TeamId.Ally));
+                Units.Add(BattleUnit.FromOwned(new OwnedMonster { Uid = "fallback1", MonsterId = "wolf_fighter_fire" }, TeamId.Ally));
+                Units.Add(BattleUnit.FromOwned(new OwnedMonster { Uid = "fallback2", MonsterId = "forest_sprite_wind" }, TeamId.Ally));
             }
 
-            Units.Add(BattleUnit.FromOwned(new OwnedMonster { Uid = "enemy1", MonsterId = "tide_imp_water", Level = 1 }, TeamId.Enemy));
-            Units.Add(BattleUnit.FromOwned(new OwnedMonster { Uid = "enemy2", MonsterId = "shade_bat_dark", Level = 1 }, TeamId.Enemy));
+            var foes = enemyIds != null && enemyIds.Count > 0
+                ? enemyIds
+                : new[] { "cinder_imp_fire", "gale_bat_wind" };
+            var i = 0;
+            foreach (var id in foes.Take(4))
+            {
+                Units.Add(BattleUnit.FromOwned(new OwnedMonster
+                {
+                    Uid = $"enemy{++i}",
+                    MonsterId = id,
+                    Level = Mathf.Max(1, enemyLevel)
+                }, TeamId.Enemy));
+            }
         }
 
         public BattleUnit AllySummoner => Units.FirstOrDefault(u => u.Kind == UnitKind.Summoner && u.Team == TeamId.Ally);

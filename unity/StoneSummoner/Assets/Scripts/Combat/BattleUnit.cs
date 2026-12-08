@@ -5,6 +5,7 @@ namespace StoneSummoner.Combat
     public sealed class BattleUnit
     {
         public string Id;
+        public string MonsterId;
         public string Name;
         public TeamId Team;
         public UnitKind Kind;
@@ -26,6 +27,7 @@ namespace StoneSummoner.Combat
             var unit = new BattleUnit
             {
                 Id = owned.Uid,
+                MonsterId = owned.MonsterId,
                 Name = def.Name,
                 Team = team,
                 Kind = UnitKind.Monster,

@@ -41,6 +41,9 @@ apps/web/public/art/battle/_src/
 apps/web/public/audio/_tmp/
 
 # Unity (unity/StoneSummoner)
+# Junction to apps/web/public/art — do not commit duplicate art
+unity/StoneSummoner/Assets/Art/Web/
+unity/StoneSummoner/Assets/Art/Web.meta
 unity/**/[Ll]ibrary/
 unity/**/[Tt]emp/
 unity/**/[Oo]bj/
@@ -78,4 +81,8 @@ unity/**/*.unitypackage
 unity/**/AssetStoreTools/
 # Keep Packages/manifest.json; ignore resolved lock noise if regenerated locally only when empty
 !unity/**/Packages/manifest.json
+
+
+# Unity must not write .meta into web art via junction
+apps/web/public/art/**/*.meta
 

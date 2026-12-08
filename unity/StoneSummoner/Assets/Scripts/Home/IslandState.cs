@@ -5,18 +5,20 @@ namespace StoneSummoner.Home
 {
     public sealed class IslandState
     {
-        public int Gold { get; private set; } = 800;
-        public int Crystal { get; private set; } = 0;
+        public int Gold { get; private set; } = 2500;
+        public int Crystal { get; private set; } = 30;
         public int Energy { get; private set; } = 30;
         public int EnergyMax { get; } = 30;
-        public float PondStored { get; private set; }
+        public float PondStored { get; private set; } = 800;
         public float PondCap { get; } = 4000f;
         public float ManaPerHour { get; } = 441f;
         public RosterState Roster { get; } = new RosterState();
         public string LastSummonName { get; private set; } = "";
+        public int ClearedStageIndex { get; private set; } = -1;
         double lastUnix;
 
         public const int ScrollGoldCost = 100;
+        public const int EnhanceGoldCost = 150;
 
         public IslandState()
         {
@@ -65,7 +67,22 @@ namespace StoneSummoner.Home
             return m;
         }
 
-        public void GrantBattleReward(bool won, int captures)
+        public bool TryEnhance(string uid)
+        {
+            var g = Gold;
+            if (!Roster.TryEnhance(uid, EnhanceGoldCost, ref g)) return false;
+            Gold = g;
+            return true;
+        }
+
+        public void MarkStageCleared(int flatIndex)
+        {
+            if (flatIndex > ClearedStageIndex) ClearedStageIndex = flatIndex;
+        }
+
+        public bool IsStageUnlocked(int flatIndex) => flatIndex <= ClearedStageIndex + 1;
+
+        public void GrantBattleReward(bool won, int captures, int stageFlatIndex = -1)
         {
             if (won)
             {
@@ -73,6 +90,7 @@ namespace StoneSummoner.Home
                 Crystal += 1;
                 Energy = Mathf.Min(EnergyMax, Energy + 2);
                 if (UnityEngine.Random.value < 0.35f) Roster.Scrolls++;
+                if (stageFlatIndex >= 0) MarkStageCleared(stageFlatIndex);
             }
             else
             {
