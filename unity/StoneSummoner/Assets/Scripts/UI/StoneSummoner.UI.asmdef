@@ -4,7 +4,11 @@
     "references": [
         "StoneSummoner.Core",
         "StoneSummoner.Data",
-        "StoneSummoner.Loop"
+        "StoneSummoner.Board",
+        "StoneSummoner.Combat",
+        "StoneSummoner.Home",
+        "StoneSummoner.Loop",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
