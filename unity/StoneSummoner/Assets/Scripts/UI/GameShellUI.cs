@@ -3,6 +3,7 @@ using StoneSummoner.Board;
 using StoneSummoner.Combat;
 using StoneSummoner.Core;
 using StoneSummoner.Data;
+using StoneSummoner.Home;
 using StoneSummoner.Loop;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -20,12 +21,18 @@ namespace StoneSummoner.UI
         GameObject battlePanel;
         GameObject endPanel;
         Text homeStatus;
+        Text rosterText;
         Text battleLog;
         Text amplifyText;
+        Text manaText;
         Text endTitle;
         Text endBody;
+        GameObject skillBar;
         readonly List<Image> cellImages = new List<Image>();
         readonly List<Text> unitLines = new List<Text>();
+        readonly List<Button> skillButtons = new List<Button>();
+        readonly List<Text> skillLabels = new List<Text>();
+        Button ultButton;
         int boardSize = 5;
 
         public void Build()
@@ -81,14 +88,12 @@ namespace StoneSummoner.UI
         {
             var panel = Panel("Title", parent, Palette.Shadow);
             var name = Label(panel.transform, "StoneSummoner", 72, Palette.Accent, FontStyle.Bold);
-            var nameRt = name.rectTransform;
-            nameRt.anchorMin = new Vector2(0.1f, 0.55f);
-            nameRt.anchorMax = new Vector2(0.9f, 0.7f);
+            name.rectTransform.anchorMin = new Vector2(0.1f, 0.55f);
+            name.rectTransform.anchorMax = new Vector2(0.9f, 0.7f);
 
             var prompt = Label(panel.transform, "TAP TO BEGIN", 28, Palette.UiText);
-            var pRt = prompt.rectTransform;
-            pRt.anchorMin = new Vector2(0.2f, 0.22f);
-            pRt.anchorMax = new Vector2(0.8f, 0.3f);
+            prompt.rectTransform.anchorMin = new Vector2(0.2f, 0.22f);
+            prompt.rectTransform.anchorMax = new Vector2(0.8f, 0.3f);
             prompt.gameObject.AddComponent<PulseAlpha>();
 
             var btn = Button(panel.transform, "", () => GameLoop.Instance.GoHome());
@@ -101,23 +106,44 @@ namespace StoneSummoner.UI
         {
             var panel = Panel("Home", parent, Palette.Floor);
             Label(panel.transform, "HOME ISLAND", 40, Palette.Accent, FontStyle.Bold)
-                .rectTransform.anchoredPosition = new Vector2(0, 700);
+                .rectTransform.anchoredPosition = new Vector2(0, 780);
 
-            homeStatus = Label(panel.transform, "", 30, Palette.UiText);
-            homeStatus.rectTransform.anchoredPosition = new Vector2(0, 500);
+            homeStatus = Label(panel.transform, "", 26, Palette.UiText);
+            homeStatus.rectTransform.anchoredPosition = new Vector2(0, 620);
             homeStatus.alignment = TextAnchor.UpperCenter;
+            homeStatus.rectTransform.sizeDelta = new Vector2(960, 180);
+
+            rosterText = Label(panel.transform, "", 22, Palette.CharacterSecondary);
+            rosterText.alignment = TextAnchor.UpperLeft;
+            rosterText.rectTransform.anchoredPosition = new Vector2(0, 200);
+            rosterText.rectTransform.sizeDelta = new Vector2(960, 520);
 
             Button(panel.transform, "Collect Pond", () =>
             {
                 var n = GameDirector.Instance.Island.CollectPond();
                 RefreshHome();
-                homeStatus.text += n > 0 ? $"\n+{n} gold" : "\nEmpty";
-            }).GetComponent<RectTransform>().anchoredPosition = new Vector2(0, 120);
+                GameDirector.Instance.StatusMessage = n > 0 ? $"+{n} gold" : "Empty";
+                RefreshHome();
+            }).GetComponent<RectTransform>().anchoredPosition = new Vector2(-200, -520);
 
-            Button(panel.transform, "Enter Battle (−5 Energy)", () =>
+            Button(panel.transform, $"Buy Scroll (−{IslandState.ScrollGoldCost})", () =>
+            {
+                GameDirector.Instance.StatusMessage = GameDirector.Instance.TryBuyScroll();
+                RefreshHome();
+            }).GetComponent<RectTransform>().anchoredPosition = new Vector2(200, -520);
+
+            Button(panel.transform, "Summon", () =>
+            {
+                GameDirector.Instance.StatusMessage = GameDirector.Instance.TrySummon();
+                RefreshHome();
+            }).GetComponent<RectTransform>().anchoredPosition = new Vector2(-200, -660);
+
+            Button(panel.transform, "Enter Battle (−5)", () =>
             {
                 GameDirector.Instance.BeginBattle();
-            }).GetComponent<RectTransform>().anchoredPosition = new Vector2(0, -40);
+                if (GameLoop.Instance.State != RunState.Battle)
+                    RefreshHome();
+            }).GetComponent<RectTransform>().anchoredPosition = new Vector2(200, -660);
 
             return panel;
         }
@@ -126,18 +152,22 @@ namespace StoneSummoner.UI
         {
             var panel = Panel("Battle", parent, Palette.Floor);
             amplifyText = Label(panel.transform, "Amp 1.00", 28, Palette.Accent, FontStyle.Bold);
-            amplifyText.rectTransform.anchoredPosition = new Vector2(0, 820);
+            amplifyText.rectTransform.anchoredPosition = new Vector2(0, 860);
+
+            manaText = Label(panel.transform, "Mana 0/100", 22, Palette.UiText);
+            manaText.rectTransform.anchoredPosition = new Vector2(0, 800);
 
             battleLog = Label(panel.transform, "Place a stone", 24, Palette.UiText);
             battleLog.rectTransform.anchoredPosition = new Vector2(0, 740);
+            battleLog.rectTransform.sizeDelta = new Vector2(960, 80);
 
             var boardHost = new GameObject("Board", typeof(RectTransform));
             boardHost.transform.SetParent(panel.transform, false);
             var boardRt = boardHost.GetComponent<RectTransform>();
             boardRt.anchorMin = new Vector2(0.5f, 0.5f);
             boardRt.anchorMax = new Vector2(0.5f, 0.5f);
-            boardRt.sizeDelta = new Vector2(900, 900);
-            boardRt.anchoredPosition = new Vector2(0, 40);
+            boardRt.sizeDelta = new Vector2(820, 820);
+            boardRt.anchoredPosition = new Vector2(0, 80);
 
             cellImages.Clear();
             for (var y = 0; y < boardSize; y++)
@@ -159,15 +189,47 @@ namespace StoneSummoner.UI
                 cellImages.Add(img);
             }
 
+            skillBar = new GameObject("SkillBar", typeof(RectTransform));
+            skillBar.transform.SetParent(panel.transform, false);
+            var sRt = skillBar.GetComponent<RectTransform>();
+            sRt.anchorMin = new Vector2(0.05f, 0.2f);
+            sRt.anchorMax = new Vector2(0.95f, 0.3f);
+            skillButtons.Clear();
+            skillLabels.Clear();
+            for (var i = 0; i < 3; i++)
+            {
+                var idx = i;
+                var btn = Button(skillBar.transform, $"S{i + 1}", () =>
+                {
+                    GameDirector.Instance.Battle?.TryUseSkill(idx);
+                    RefreshBattle();
+                });
+                var brt = btn.GetComponent<RectTransform>();
+                brt.anchorMin = new Vector2(i / 3f, 0);
+                brt.anchorMax = new Vector2((i + 1) / 3f, 1);
+                brt.offsetMin = new Vector2(8, 0);
+                brt.offsetMax = new Vector2(-8, 0);
+                skillButtons.Add(btn);
+                skillLabels.Add(btn.GetComponentInChildren<Text>());
+            }
+
+            ultButton = Button(panel.transform, "Jinmun Ult", () =>
+            {
+                GameDirector.Instance.Battle?.TrySummonerUlt();
+                RefreshBattle();
+            });
+            ultButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(0, -620);
+            ultButton.GetComponent<RectTransform>().sizeDelta = new Vector2(480, 90);
+
             var roster = new GameObject("Roster", typeof(RectTransform));
             roster.transform.SetParent(panel.transform, false);
             var rRt = roster.GetComponent<RectTransform>();
             rRt.anchorMin = new Vector2(0.05f, 0.02f);
-            rRt.anchorMax = new Vector2(0.95f, 0.22f);
+            rRt.anchorMax = new Vector2(0.95f, 0.18f);
             unitLines.Clear();
             for (var i = 0; i < 4; i++)
             {
-                var line = Label(roster.transform, "", 22, Palette.UiText);
+                var line = Label(roster.transform, "", 20, Palette.UiText);
                 line.alignment = TextAnchor.MiddleLeft;
                 var lrt = line.rectTransform;
                 lrt.anchorMin = new Vector2(0, 0.75f - i * 0.25f);
@@ -197,11 +259,7 @@ namespace StoneSummoner.UI
         void OnCell(int x, int y)
         {
             var battle = GameDirector.Instance.Battle;
-            if (battle == null || battle.Finished) return;
-            if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
-            {
-                // UI button is the cell itself; always allow
-            }
+            if (battle == null || battle.Finished || battle.WaitingForSkill) return;
             battle.TryPlayerPlace(new Point(x, y));
             RefreshBattle();
         }
@@ -224,9 +282,10 @@ namespace StoneSummoner.UI
                 endTitle.text = state == RunState.Won ? "VICTORY" : "DEFEAT";
                 endTitle.color = state == RunState.Won ? Palette.Heal : Palette.Danger;
                 var b = GameDirector.Instance.Battle;
+                var island = GameDirector.Instance.Island;
                 endBody.text = b == null
                     ? ""
-                    : $"Amp {b.Amplify:0.00}\nCaptures {b.AllyCaptures}\nGold {GameDirector.Instance.Island.Gold}";
+                    : $"Amp {b.Amplify:0.00}\nCaptures {b.AllyCaptures}\nGold {island.Gold} · Scrolls {island.Roster.Scrolls}";
             }
         }
 
@@ -234,16 +293,59 @@ namespace StoneSummoner.UI
         {
             var island = GameDirector.Instance.Island;
             island.TickProduction();
+            var msg = GameDirector.Instance.StatusMessage;
             homeStatus.text =
-                $"Gold {island.Gold}\nCrystal {island.Crystal}\nEnergy {island.Energy}/{island.EnergyMax}\nPond {Mathf.FloorToInt(island.PondStored)}/{island.PondCap:0}";
+                $"Gold {island.Gold} · Crystal {island.Crystal}\nEnergy {island.Energy}/{island.EnergyMax} · Scrolls {island.Roster.Scrolls}\nPond {Mathf.FloorToInt(island.PondStored)}/{island.PondCap:0}"
+                + (string.IsNullOrEmpty(msg) ? "" : $"\n{msg}");
+
+            var lines = new List<string> { "ROSTER (tap uid to toggle party)", "Party: " + string.Join(", ", island.Roster.PartyUids) };
+            foreach (var m in island.Roster.Owned)
+            {
+                var inParty = island.Roster.PartyUids.Contains(m.Uid) ? "[P]" : "[ ]";
+                lines.Add($"{inParty} {m.Uid} {m.Def.Name} {m.Def.Stars}★ {m.Def.Element} Lv{m.Level}");
+            }
+            rosterText.text = string.Join("\n", lines);
+
+            // Simple party toggle via sequential buttons rebuilt as text clicks — use dedicated row buttons
+            EnsurePartyToggleButtons(island);
+        }
+
+        readonly List<Button> partyToggleButtons = new List<Button>();
+
+        void EnsurePartyToggleButtons(IslandState island)
+        {
+            foreach (var b in partyToggleButtons)
+                if (b != null) Destroy(b.gameObject);
+            partyToggleButtons.Clear();
+
+            var host = rosterText.transform.parent;
+            var i = 0;
+            foreach (var m in island.Roster.Owned)
+            {
+                var uid = m.Uid;
+                var btn = Button(host, island.Roster.PartyUids.Contains(uid) ? $"Party − {m.Def.Name}" : $"Party + {m.Def.Name}", () =>
+                {
+                    island.Roster.ToggleParty(uid);
+                    RefreshHome();
+                });
+                var rt = btn.GetComponent<RectTransform>();
+                rt.sizeDelta = new Vector2(900, 70);
+                rt.anchoredPosition = new Vector2(0, 320 - i * 78);
+                partyToggleButtons.Add(btn);
+                i++;
+                if (i >= 6) break;
+            }
         }
 
         void RefreshBattle()
         {
             var battle = GameDirector.Instance?.Battle;
             if (battle == null) return;
-            amplifyText.text = $"Amp {battle.Amplify:0.00} · {(battle.NextPlayerColor == StoneColor.Black ? "Your turn" : "Enemy...")}";
+            amplifyText.text = $"Amp {battle.Amplify:0.00} · {(battle.WaitingForSkill ? "SKILL" : battle.NextPlayerColor == StoneColor.Black ? "Your turn" : "Enemy...")}";
+            var sm = battle.AllySummoner;
+            manaText.text = sm == null ? "" : $"Mana {sm.Mana}/{sm.ManaMax}";
             battleLog.text = battle.LastLog;
+
             for (var y = 0; y < boardSize; y++)
             for (var x = 0; x < boardSize; x++)
             {
@@ -253,6 +355,24 @@ namespace StoneSummoner.UI
                 else if (stone == StoneColor.Black) img.color = Palette.AllyStone;
                 else img.color = Palette.EnemyStone;
             }
+
+            skillBar.SetActive(battle.WaitingForSkill);
+            if (battle.WaitingForSkill && battle.PendingActor != null)
+            {
+                var actor = battle.PendingActor;
+                for (var i = 0; i < skillButtons.Count; i++)
+                {
+                    var ready = actor.CanUse(i);
+                    skillButtons[i].interactable = ready;
+                    var skill = i < actor.Skills.Length ? actor.Skills[i] : null;
+                    skillLabels[i].text = skill == null
+                        ? $"S{i + 1}"
+                        : $"{skill.Name}{(ready ? "" : $" ({actor.SkillCd[i]})")}";
+                }
+            }
+
+            if (ultButton != null)
+                ultButton.interactable = sm != null && sm.Mana >= sm.ManaMax && !battle.WaitingForSkill && !battle.Finished;
 
             var monsters = new List<BattleUnit>();
             foreach (var u in battle.Units)
@@ -311,10 +431,10 @@ namespace StoneSummoner.UI
             var rt = go.GetComponent<RectTransform>();
             rt.anchorMin = new Vector2(0.5f, 0.5f);
             rt.anchorMax = new Vector2(0.5f, 0.5f);
-            rt.sizeDelta = new Vector2(720, 110);
+            rt.sizeDelta = new Vector2(420, 100);
             if (!string.IsNullOrEmpty(label))
             {
-                var t = Label(go.transform, label, 32, Palette.UiText, FontStyle.Bold);
+                var t = Label(go.transform, label, 28, Palette.UiText, FontStyle.Bold);
                 Stretch(t.rectTransform);
             }
             return btn;

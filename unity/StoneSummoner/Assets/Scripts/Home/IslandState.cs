@@ -1,17 +1,22 @@
+using StoneSummoner.Data;
 using UnityEngine;
 
 namespace StoneSummoner.Home
 {
     public sealed class IslandState
     {
-        public int Gold { get; private set; } = 500;
+        public int Gold { get; private set; } = 800;
         public int Crystal { get; private set; } = 0;
         public int Energy { get; private set; } = 30;
         public int EnergyMax { get; } = 30;
         public float PondStored { get; private set; }
         public float PondCap { get; } = 4000f;
         public float ManaPerHour { get; } = 441f;
+        public RosterState Roster { get; } = new RosterState();
+        public string LastSummonName { get; private set; } = "";
         double lastUnix;
+
+        public const int ScrollGoldCost = 100;
 
         public IslandState()
         {
@@ -45,6 +50,21 @@ namespace StoneSummoner.Home
             return true;
         }
 
+        public bool BuyScroll()
+        {
+            if (Gold < ScrollGoldCost) return false;
+            Gold -= ScrollGoldCost;
+            Roster.Scrolls++;
+            return true;
+        }
+
+        public OwnedMonster Summon()
+        {
+            var m = Roster.SummonWithScroll();
+            LastSummonName = m == null ? "" : m.Def.Name;
+            return m;
+        }
+
         public void GrantBattleReward(bool won, int captures)
         {
             if (won)
@@ -52,6 +72,7 @@ namespace StoneSummoner.Home
                 Gold += 150 + captures * 20;
                 Crystal += 1;
                 Energy = Mathf.Min(EnergyMax, Energy + 2);
+                if (UnityEngine.Random.value < 0.35f) Roster.Scrolls++;
             }
             else
             {

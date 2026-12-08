@@ -3,12 +3,13 @@
 프로젝트 경로: `unity/StoneSummoner`  
 Editor: **6000.3.30f1** (+ Android Build Support)
 
-## 플레이 (MVP)
+## 플레이 (소환·파티·스킬)
 
 1. Title → tap
-2. Home → **Collect Pond** / **Enter Battle (−5 Energy)**
-3. Battle → 5×5 마법진에 흑돌 착수 → 적 백돌 → ATB 자동 스킬 → 적 전멸 승리 / 아군 전멸 패배
-4. 결과 → Home 또는 재전투
+2. Home → **Buy Scroll** / **Summon** → 로스터에서 **Party +/−** 편성
+3. **Enter Battle (−5 Energy)** — 파티 비어 있으면 진입 불가
+4. Battle → 흑돌 착수 → ATB 시 **S1/S2/S3** 선택 → 마나 풀이면 **Jinmun Ult**
+5. 결과 → Home 또는 재전투
 
 ## 한 번에 열기
 

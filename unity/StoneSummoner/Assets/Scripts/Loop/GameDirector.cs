@@ -12,6 +12,7 @@ namespace StoneSummoner.Loop
         public IslandState Island { get; private set; }
         public BattleRuntime Battle { get; private set; }
         public int LastBattleCaptures { get; private set; }
+        public string StatusMessage { get; set; } = "";
 
         void Awake()
         {
@@ -28,13 +29,21 @@ namespace StoneSummoner.Loop
         public void BeginBattle()
         {
             Island.TickProduction();
-            if (!Island.SpendEnergy(5))
+            var party = Island.Roster.PartyMonsters();
+            if (party.Count == 0)
             {
-                Debug.Log("Not enough energy");
+                StatusMessage = "Party empty — add monsters";
                 return;
             }
 
-            Battle = new BattleRuntime(5);
+            if (!Island.SpendEnergy(5))
+            {
+                StatusMessage = "Not enough energy";
+                return;
+            }
+
+            StatusMessage = "";
+            Battle = new BattleRuntime(party, 5);
             LastBattleCaptures = 0;
             Battle.Changed += OnBattleChanged;
             GameLoop.Instance.StartBattle();
@@ -60,6 +69,18 @@ namespace StoneSummoner.Loop
         {
             ReturnHome();
             BeginBattle();
+        }
+
+        public string TrySummon()
+        {
+            var m = Island.Summon();
+            if (m == null) return "Need a scroll";
+            return $"Summoned {m.Def.Name} ({m.Def.Stars}★ {m.Def.Element})";
+        }
+
+        public string TryBuyScroll()
+        {
+            return Island.BuyScroll() ? $"Bought scroll (−{IslandState.ScrollGoldCost} gold)" : "Not enough gold";
         }
     }
 }
