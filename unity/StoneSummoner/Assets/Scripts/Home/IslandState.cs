@@ -12,9 +12,13 @@ namespace StoneSummoner.Home
         public float PondStored { get; private set; } = 800;
         public float PondCap { get; } = 4000f;
         public float ManaPerHour { get; } = 441f;
+        public float MineStored { get; private set; } = 0.4f;
+        public float MineCap { get; } = 3f;
+        public float CrystalPerHour { get; } = 0.1f;
         public RosterState Roster { get; } = new RosterState();
         public string LastSummonName { get; private set; } = "";
         public int ClearedStageIndex { get; private set; } = -1;
+        public int LastWishDay { get; private set; } = -1;
         double lastUnix;
 
         public const int ScrollGoldCost = 100;
@@ -34,6 +38,7 @@ namespace StoneSummoner.Home
             var dtHours = (now - lastUnix) / 3600.0;
             lastUnix = now;
             PondStored = Mathf.Min(PondCap, PondStored + (float)(ManaPerHour * dtHours));
+            MineStored = Mathf.Min(MineCap, MineStored + (float)(CrystalPerHour * dtHours));
         }
 
         public int CollectPond()
@@ -43,6 +48,25 @@ namespace StoneSummoner.Home
             PondStored -= gained;
             Gold += gained;
             return gained;
+        }
+
+        public int CollectMine()
+        {
+            TickProduction();
+            var gained = Mathf.FloorToInt(MineStored);
+            MineStored -= gained;
+            Crystal += gained;
+            return gained;
+        }
+
+        public bool TryWish()
+        {
+            var day = System.DateTime.UtcNow.DayOfYear;
+            if (LastWishDay == day) return false;
+            LastWishDay = day;
+            Gold += 200;
+            Crystal += 1;
+            return true;
         }
 
         public bool SpendEnergy(int n)

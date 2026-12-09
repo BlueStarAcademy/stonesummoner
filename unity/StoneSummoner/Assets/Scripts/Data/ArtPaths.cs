@@ -3,9 +3,13 @@ namespace StoneSummoner.Data
     public static class ArtPaths
     {
         public const string HubRoot = "Assets/Art/Hub";
+        public const string HomeRoot = "Assets/Art/Home";
         public const string ResRoot = "Assets/Art/UI/Res";
         public const string BattleBgRoot = "Assets/Art/Battle/Bg";
         public const string MonsterRoot = "Assets/Art/Monster";
+
+        public static string HomeIsland() => $"{HomeRoot}/home-island-tri.png";
+        public static string HomeSky() => $"{HomeRoot}/home-island-bg.png";
 
         public static string Portrait(string artKey) =>
             $"{MonsterRoot}/{artKey}.png";

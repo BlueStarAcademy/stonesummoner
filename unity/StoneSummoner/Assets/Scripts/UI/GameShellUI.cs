@@ -14,7 +14,7 @@ namespace StoneSummoner.UI
 {
     public sealed class GameShellUI : MonoBehaviour
     {
-        enum HomeTab { Hub, Summon, Party, Enhance, Stages }
+        enum HomeTab { Hub, Summon, Party, Enhance, Stages, Shop, Wish, Glory, Guild, Fusion, Dojo }
 
         Canvas canvas;
         RectTransform safeRoot;
@@ -28,6 +28,9 @@ namespace StoneSummoner.UI
         Text homeTitle;
         Text statusMsg;
         readonly List<GameObject> homeDynamic = new List<GameObject>();
+        IslandMapPan islandPan;
+        GameObject facilityOverlay;
+        readonly Dictionary<IslandBuildingId, Text> buildingBubbles = new Dictionary<IslandBuildingId, Text>();
 
         // HUD chips
         Text goldText;
@@ -109,36 +112,118 @@ namespace StoneSummoner.UI
             var panel = Panel("Title", parent, Palette.Shadow);
             var bg = ImageChild(panel.transform, "TitleBg");
             Stretch(bg.rectTransform);
-            ArtSprites.Apply(bg, ArtSprites.Hub("hub-chamber-bg"), Palette.Shadow);
+            ArtSprites.Apply(bg, ArtSprites.HomeSky() ?? ArtSprites.Hub("hub-chamber-bg"), Palette.Shadow);
 
-            var name = Label(panel.transform, "StoneSummoner", 72, Palette.Accent, FontStyle.Bold);
-            name.rectTransform.anchorMin = new Vector2(0.1f, 0.55f);
-            name.rectTransform.anchorMax = new Vector2(0.9f, 0.7f);
+            var island = ImageChild(panel.transform, "TitleIsland");
+            island.rectTransform.anchorMin = new Vector2(0.05f, 0.28f);
+            island.rectTransform.anchorMax = new Vector2(0.95f, 0.78f);
+            ArtSprites.Apply(island, ArtSprites.HomeIsland(), Palette.UiPanel);
 
-            var prompt = Label(panel.transform, "TAP TO BEGIN", 28, Palette.UiText);
-            prompt.rectTransform.anchorMin = new Vector2(0.2f, 0.22f);
-            prompt.rectTransform.anchorMax = new Vector2(0.8f, 0.3f);
-            prompt.gameObject.AddComponent<PulseAlpha>();
+            var name = Label(panel.transform, "StoneSummoner", 64, Palette.Accent, FontStyle.Bold);
+            name.rectTransform.anchorMin = new Vector2(0.1f, 0.82f);
+            name.rectTransform.anchorMax = new Vector2(0.9f, 0.94f);
 
-            var btn = Button(panel.transform, "", () => GameLoop.Instance.GoHome());
-            Stretch(btn.GetComponent<RectTransform>());
-            btn.GetComponent<Image>().color = new Color(0, 0, 0, 0.01f);
+            var login = Button(panel.transform, "시작", () => GameLoop.Instance.GoHome());
+            var lrt = login.GetComponent<RectTransform>();
+            lrt.anchorMin = new Vector2(0.2f, 0.08f);
+            lrt.anchorMax = new Vector2(0.8f, 0.18f);
+            lrt.offsetMin = Vector2.zero;
+            lrt.offsetMax = Vector2.zero;
             return panel;
         }
 
         GameObject BuildHome(Transform parent)
         {
             var panel = Panel("Home", parent, Palette.Floor);
+
+            // Full-bleed sky behind the pannable island map
             var sky = ImageChild(panel.transform, "Sky");
             Stretch(sky.rectTransform);
-            ArtSprites.Apply(sky, ArtSprites.Hub("hub-chamber-bg"), Palette.Floor);
+            ArtSprites.Apply(sky, ArtSprites.HomeSky() ?? ArtSprites.Hub("hub-chamber-bg"), Palette.Floor);
+            sky.preserveAspect = false;
+
+            // Map viewport (between HUD and bottom nav)
+            var viewportGo = new GameObject("MapViewport", typeof(RectTransform), typeof(Image), typeof(Mask));
+            viewportGo.transform.SetParent(panel.transform, false);
+            var viewport = viewportGo.GetComponent<RectTransform>();
+            viewport.anchorMin = new Vector2(0f, 0.12f);
+            viewport.anchorMax = new Vector2(1f, 0.88f);
+            viewport.offsetMin = Vector2.zero;
+            viewport.offsetMax = Vector2.zero;
+            var vpImg = viewportGo.GetComponent<Image>();
+            vpImg.color = new Color(1, 1, 1, 0.01f);
+            viewportGo.GetComponent<Mask>().showMaskGraphic = false;
+
+            var contentGo = new GameObject("IslandMap", typeof(RectTransform), typeof(Image));
+            contentGo.transform.SetParent(viewportGo.transform, false);
+            var content = contentGo.GetComponent<RectTransform>();
+            content.anchorMin = content.anchorMax = new Vector2(0.5f, 0.5f);
+            content.pivot = new Vector2(0.5f, 0.5f);
+            content.sizeDelta = new Vector2(2200, 2800);
+            content.anchoredPosition = Vector2.zero;
+            var contentImg = contentGo.GetComponent<Image>();
+            contentImg.color = new Color(1, 1, 1, 0.01f);
+
+            var islandArt = ImageChild(contentGo.transform, "IslandArt");
+            Stretch(islandArt.rectTransform);
+            islandArt.preserveAspect = false;
+            ArtSprites.Apply(islandArt, ArtSprites.HomeIsland(), new Color(0.15f, 0.2f, 0.35f, 1f));
+
+            islandPan = contentGo.AddComponent<IslandMapPan>();
+            islandPan.Content = content;
+            islandPan.Viewport = viewport;
+            // Also allow dragging from empty viewport
+            var panCatcher = viewportGo.AddComponent<IslandMapPan>();
+            panCatcher.Content = content;
+            panCatcher.Viewport = viewport;
+            islandPan = panCatcher;
+
+            buildingBubbles.Clear();
+            foreach (var spot in IslandLayout.Spots)
+            {
+                var id = spot.Id;
+                var go = new GameObject(spot.ArtStem, typeof(RectTransform), typeof(Image), typeof(Button));
+                go.transform.SetParent(contentGo.transform, false);
+                var rt = go.GetComponent<RectTransform>();
+                var nx = spot.XPct / 100f;
+                var ny = spot.YPct / 100f;
+                rt.anchorMin = rt.anchorMax = new Vector2(nx, 1f - ny);
+                rt.pivot = new Vector2(0.5f, 0.15f);
+                rt.sizeDelta = new Vector2(220, 260);
+
+                var img = go.GetComponent<Image>();
+                img.color = new Color(1, 1, 1, 0.01f);
+                ArtSprites.Apply(img, ArtSprites.Hub(spot.ArtStem), new Color(1, 1, 1, 0.01f));
+
+                var art = ImageChild(go.transform, "art");
+                art.rectTransform.anchorMin = new Vector2(0.05f, 0.22f);
+                art.rectTransform.anchorMax = new Vector2(0.95f, 1f);
+                ArtSprites.Apply(art, ArtSprites.Hub(spot.ArtStem), Palette.UiPanel);
+
+                var name = Label(go.transform, spot.LabelKo, 22, Palette.UiText, FontStyle.Bold);
+                name.rectTransform.anchorMin = new Vector2(0f, 0f);
+                name.rectTransform.anchorMax = new Vector2(1f, 0.22f);
+                name.rectTransform.offsetMin = Vector2.zero;
+                name.rectTransform.offsetMax = Vector2.zero;
+
+                var bubble = Label(go.transform, "", 20, Palette.Accent, FontStyle.Bold);
+                bubble.rectTransform.anchorMin = new Vector2(0.15f, 0.88f);
+                bubble.rectTransform.anchorMax = new Vector2(0.85f, 1.08f);
+                buildingBubbles[id] = bubble;
+
+                go.GetComponent<Button>().onClick.AddListener(() =>
+                {
+                    if (islandPan != null && islandPan.DidDrag) return;
+                    OnIslandBuilding(id);
+                });
+            }
 
             // Top resource HUD
             var hud = new GameObject("HUD", typeof(RectTransform));
             hud.transform.SetParent(panel.transform, false);
             var hudRt = hud.GetComponent<RectTransform>();
-            hudRt.anchorMin = new Vector2(0.04f, 0.9f);
-            hudRt.anchorMax = new Vector2(0.96f, 0.98f);
+            hudRt.anchorMin = new Vector2(0.03f, 0.9f);
+            hudRt.anchorMax = new Vector2(0.97f, 0.985f);
             hudRt.offsetMin = Vector2.zero;
             hudRt.offsetMax = Vector2.zero;
             goldText = ResChip(hud.transform, "gold", 0);
@@ -146,41 +231,140 @@ namespace StoneSummoner.UI
             energyText = ResChip(hud.transform, "energy", 2);
             scrollText = ResChip(hud.transform, "scroll", 3);
 
-            homeTitle = Label(panel.transform, "홈 섬", 40, Palette.Accent, FontStyle.Bold);
-            homeTitle.rectTransform.anchoredPosition = new Vector2(0, 720);
-
             statusMsg = Label(panel.transform, "", 22, Palette.UiText);
-            statusMsg.rectTransform.anchoredPosition = new Vector2(0, 640);
-            statusMsg.rectTransform.sizeDelta = new Vector2(960, 60);
+            statusMsg.rectTransform.anchorMin = new Vector2(0.1f, 0.855f);
+            statusMsg.rectTransform.anchorMax = new Vector2(0.9f, 0.9f);
+            statusMsg.rectTransform.offsetMin = Vector2.zero;
+            statusMsg.rectTransform.offsetMax = Vector2.zero;
+
+            // Soft facility overlay (keeps island visible behind light dim)
+            facilityOverlay = new GameObject("FacilityOverlay", typeof(RectTransform), typeof(Image), typeof(Button));
+            facilityOverlay.transform.SetParent(panel.transform, false);
+            var foRt = facilityOverlay.GetComponent<RectTransform>();
+            Stretch(foRt);
+            facilityOverlay.GetComponent<Image>().color = new Color(0.027f, 0.02f, 0.047f, 0.27f); // #07050c44
+            facilityOverlay.GetComponent<Button>().onClick.AddListener(CloseFacility);
+            facilityOverlay.SetActive(false);
+
+            var sheet = new GameObject("Sheet", typeof(RectTransform), typeof(Image));
+            sheet.transform.SetParent(facilityOverlay.transform, false);
+            var sheetRt = sheet.GetComponent<RectTransform>();
+            sheetRt.anchorMin = new Vector2(0.04f, 0.14f);
+            sheetRt.anchorMax = new Vector2(0.96f, 0.84f);
+            sheetRt.offsetMin = Vector2.zero;
+            sheetRt.offsetMax = Vector2.zero;
+            sheet.GetComponent<Image>().color = new Color(0.08f, 0.06f, 0.12f, 0.94f);
+            // Block click-through close when tapping sheet
+            sheet.AddComponent<Button>().onClick.AddListener(() => { });
+
+            homeTitle = Label(sheet.transform, "", 36, Palette.Accent, FontStyle.Bold);
+            homeTitle.rectTransform.anchorMin = new Vector2(0.05f, 0.88f);
+            homeTitle.rectTransform.anchorMax = new Vector2(0.8f, 0.98f);
+            homeTitle.rectTransform.offsetMin = Vector2.zero;
+            homeTitle.rectTransform.offsetMax = Vector2.zero;
+
+            var close = Button(sheet.transform, "닫기", CloseFacility);
+            var crt = close.GetComponent<RectTransform>();
+            crt.anchorMin = new Vector2(0.72f, 0.88f);
+            crt.anchorMax = new Vector2(0.96f, 0.98f);
+            crt.offsetMin = Vector2.zero;
+            crt.offsetMax = Vector2.zero;
 
             var body = new GameObject("Body", typeof(RectTransform));
-            body.transform.SetParent(panel.transform, false);
+            body.transform.SetParent(sheet.transform, false);
             var brt = body.GetComponent<RectTransform>();
-            brt.anchorMin = new Vector2(0.04f, 0.18f);
-            brt.anchorMax = new Vector2(0.96f, 0.82f);
+            brt.anchorMin = new Vector2(0.04f, 0.04f);
+            brt.anchorMax = new Vector2(0.96f, 0.86f);
             brt.offsetMin = Vector2.zero;
             brt.offsetMax = Vector2.zero;
             homeBody = body.transform;
 
-            // Bottom nav
-            string[] tabs = { "허브", "소환", "파티", "강화", "출정" };
+            // Bottom nav — mobile SW-style
+            string[] tabs = { "섬", "소환", "파티", "강화", "출정" };
             HomeTab[] tabIds = { HomeTab.Hub, HomeTab.Summon, HomeTab.Party, HomeTab.Enhance, HomeTab.Stages };
             for (var i = 0; i < tabs.Length; i++)
             {
                 var tab = tabIds[i];
-                var b = Button(panel.transform, tabs[i], () =>
-                {
-                    homeTab = tab;
-                    RefreshHome();
-                });
+                var b = Button(panel.transform, tabs[i], () => OpenFacility(tab));
                 var rt = b.GetComponent<RectTransform>();
-                rt.anchorMin = new Vector2(i / 5f, 0.02f);
-                rt.anchorMax = new Vector2((i + 1) / 5f, 0.12f);
-                rt.offsetMin = new Vector2(6, 0);
-                rt.offsetMax = new Vector2(-6, 0);
+                rt.anchorMin = new Vector2(i / 5f, 0.01f);
+                rt.anchorMax = new Vector2((i + 1) / 5f, 0.11f);
+                rt.offsetMin = new Vector2(4, 0);
+                rt.offsetMax = new Vector2(-4, 0);
             }
 
             return panel;
+        }
+
+        void CloseFacility()
+        {
+            homeTab = HomeTab.Hub;
+            if (facilityOverlay != null) facilityOverlay.SetActive(false);
+            ClearHomeDynamic();
+            RefreshHomeHud();
+        }
+
+        void OpenFacility(HomeTab tab)
+        {
+            if (tab == HomeTab.Hub)
+            {
+                CloseFacility();
+                return;
+            }
+            homeTab = tab;
+            if (facilityOverlay != null) facilityOverlay.SetActive(true);
+            RefreshHome();
+        }
+
+        void OnIslandBuilding(IslandBuildingId id)
+        {
+            var island = GameDirector.Instance.Island;
+            switch (id)
+            {
+                case IslandBuildingId.SummonHearth:
+                case IslandBuildingId.Shop:
+                    OpenFacility(id == IslandBuildingId.Shop ? HomeTab.Shop : HomeTab.Summon);
+                    break;
+                case IslandBuildingId.PowerCircle:
+                    OpenFacility(HomeTab.Enhance);
+                    break;
+                case IslandBuildingId.Gateway:
+                case IslandBuildingId.ChallengeTower:
+                    OpenFacility(HomeTab.Stages);
+                    break;
+                case IslandBuildingId.Party:
+                    OpenFacility(HomeTab.Party);
+                    break;
+                case IslandBuildingId.ManaPond:
+                {
+                    var n = island.CollectPond();
+                    GameDirector.Instance.StatusMessage = n > 0 ? $"+{n}" : "";
+                    RefreshHomeHud();
+                    break;
+                }
+                case IslandBuildingId.CrystalMine:
+                {
+                    var n = island.CollectMine();
+                    GameDirector.Instance.StatusMessage = n > 0 ? $"+{n}" : "";
+                    RefreshHomeHud();
+                    break;
+                }
+                case IslandBuildingId.Wish:
+                    OpenFacility(HomeTab.Wish);
+                    break;
+                case IslandBuildingId.Dojo:
+                    OpenFacility(HomeTab.Dojo);
+                    break;
+                case IslandBuildingId.Glory:
+                    OpenFacility(HomeTab.Glory);
+                    break;
+                case IslandBuildingId.Guild:
+                    OpenFacility(HomeTab.Guild);
+                    break;
+                case IslandBuildingId.Fusion:
+                    OpenFacility(HomeTab.Fusion);
+                    break;
+            }
         }
 
         Text ResChip(Transform parent, string resStem, int index)
@@ -367,8 +551,9 @@ namespace StoneSummoner.UI
             endPanel.SetActive(state == RunState.Won || state == RunState.Lost);
             if (state == RunState.Home)
             {
-                homeTab = HomeTab.Hub;
-                RefreshHome();
+                CloseFacility();
+                islandPan?.CenterOnNormalized(0.47f, 0.42f);
+                RefreshHomeHud();
             }
             if (state == RunState.Battle)
             {
@@ -400,7 +585,7 @@ namespace StoneSummoner.UI
             homeDynamic.Clear();
         }
 
-        void RefreshHome()
+        void RefreshHomeHud()
         {
             var island = GameDirector.Instance.Island;
             island.TickProduction();
@@ -410,80 +595,92 @@ namespace StoneSummoner.UI
             scrollText.text = island.Roster.Scrolls.ToString();
             statusMsg.text = GameDirector.Instance.StatusMessage ?? "";
 
-            ClearHomeDynamic();
-            switch (homeTab)
+            if (buildingBubbles.TryGetValue(IslandBuildingId.ManaPond, out var pondBubble))
             {
-                case HomeTab.Hub: FillHub(island); break;
-                case HomeTab.Summon: FillSummon(island); break;
-                case HomeTab.Party: FillParty(island); break;
-                case HomeTab.Enhance: FillEnhance(island); break;
-                case HomeTab.Stages: FillStages(island); break;
+                var n = Mathf.FloorToInt(island.PondStored);
+                pondBubble.text = n > 0 ? n.ToString() : "";
+            }
+            if (buildingBubbles.TryGetValue(IslandBuildingId.CrystalMine, out var mineBubble))
+            {
+                var n = Mathf.FloorToInt(island.MineStored);
+                mineBubble.text = n > 0 ? n.ToString() : "";
             }
         }
 
-        void FillHub(IslandState island)
+        void RefreshHome()
         {
-            homeTitle.text = "홈 섬";
-            var buildings = new[]
+            RefreshHomeHud();
+            if (homeTab == HomeTab.Hub || facilityOverlay == null || !facilityOverlay.activeSelf)
             {
-                ("bldg-summon", "소환진", HomeTab.Summon),
-                ("bldg-forge", "강화진", HomeTab.Enhance),
-                ("bldg-party", "파티", HomeTab.Party),
-                ("bldg-gate", "출정문", HomeTab.Stages),
-                ("bldg-pond", "진액연못", HomeTab.Hub),
-                ("bldg-shop", "상점", HomeTab.Summon),
-            };
-
-            for (var i = 0; i < buildings.Length; i++)
-            {
-                var (stem, label, tab) = buildings[i];
-                var col = i % 3;
-                var row = i / 3;
-                var card = new GameObject(stem, typeof(RectTransform), typeof(Image), typeof(Button));
-                card.transform.SetParent(homeBody, false);
-                homeDynamic.Add(card);
-                var rt = card.GetComponent<RectTransform>();
-                rt.anchorMin = new Vector2(col / 3f, 1f - (row + 1) / 2f);
-                rt.anchorMax = new Vector2((col + 1) / 3f, 1f - row / 2f);
-                rt.offsetMin = new Vector2(10, 10);
-                rt.offsetMax = new Vector2(-10, -10);
-                card.GetComponent<Image>().color = new Color(0.08f, 0.06f, 0.12f, 0.72f);
-
-                var art = ImageChild(card.transform, "art");
-                art.rectTransform.anchorMin = new Vector2(0.1f, 0.28f);
-                art.rectTransform.anchorMax = new Vector2(0.9f, 0.92f);
-                ArtSprites.Apply(art, ArtSprites.Hub(stem), Palette.UiPanel);
-
-                var t = Label(card.transform, label, 26, Palette.UiText, FontStyle.Bold);
-                t.rectTransform.anchorMin = new Vector2(0.05f, 0.02f);
-                t.rectTransform.anchorMax = new Vector2(0.95f, 0.26f);
-
-                var capturedTab = tab;
-                var capturedStem = stem;
-                card.GetComponent<Button>().onClick.AddListener(() =>
-                {
-                    if (capturedStem == "bldg-pond")
-                    {
-                        var n = island.CollectPond();
-                        GameDirector.Instance.StatusMessage = n > 0 ? $"+{n}" : "비어 있음";
-                        RefreshHome();
-                        return;
-                    }
-                    homeTab = capturedTab;
-                    RefreshHome();
-                });
+                ClearHomeDynamic();
+                return;
             }
+
+            ClearHomeDynamic();
+            var island = GameDirector.Instance.Island;
+            switch (homeTab)
+            {
+                case HomeTab.Summon:
+                case HomeTab.Shop:
+                    FillSummon(island);
+                    break;
+                case HomeTab.Party: FillParty(island); break;
+                case HomeTab.Enhance: FillEnhance(island); break;
+                case HomeTab.Stages:
+                case HomeTab.Dojo:
+                    FillStages(island);
+                    break;
+                case HomeTab.Wish: FillWish(island); break;
+                case HomeTab.Glory: FillSimpleSheet("영광 광장", "bldg-glory"); break;
+                case HomeTab.Guild: FillSimpleSheet("길드", "bldg-guild"); break;
+                case HomeTab.Fusion: FillSimpleSheet("융합의 별", "bldg-fusion"); break;
+            }
+        }
+
+        void FillSimpleSheet(string title, string artStem)
+        {
+            homeTitle.text = title;
+            var art = ImageChild(homeBody, "art");
+            homeDynamic.Add(art.gameObject);
+            art.rectTransform.anchorMin = new Vector2(0.2f, 0.25f);
+            art.rectTransform.anchorMax = new Vector2(0.8f, 0.9f);
+            ArtSprites.Apply(art, ArtSprites.Hub(artStem), Palette.UiPanel);
+        }
+
+        void FillWish(IslandState island)
+        {
+            homeTitle.text = "소원의 사당";
+            var art = ImageChild(homeBody, "art");
+            homeDynamic.Add(art.gameObject);
+            art.rectTransform.anchorMin = new Vector2(0.2f, 0.35f);
+            art.rectTransform.anchorMax = new Vector2(0.8f, 0.95f);
+            ArtSprites.Apply(art, ArtSprites.Hub("bldg-wish"), Palette.UiPanel);
+
+            var wish = Button(homeBody, "소원", () =>
+            {
+                GameDirector.Instance.StatusMessage = island.TryWish() ? "+200 · +1" : "";
+                RefreshHome();
+            });
+            homeDynamic.Add(wish.gameObject);
+            PlaceBottomAction(wish.GetComponent<RectTransform>(), 0);
+            var wrt = wish.GetComponent<RectTransform>();
+            wrt.anchorMin = new Vector2(0.2f, 0.05f);
+            wrt.anchorMax = new Vector2(0.8f, 0.22f);
         }
 
         void FillSummon(IslandState island)
         {
-            homeTitle.text = "소환";
+            homeTitle.text = homeTab == HomeTab.Shop ? "상점" : "소환";
             var preview = ImageChild(homeBody, "preview");
             homeDynamic.Add(preview.gameObject);
             preview.rectTransform.anchorMin = new Vector2(0.2f, 0.35f);
             preview.rectTransform.anchorMax = new Vector2(0.8f, 0.95f);
             var last = island.Roster.Owned.Count > 0 ? island.Roster.Owned[island.Roster.Owned.Count - 1] : null;
-            ArtSprites.Apply(preview, last != null ? ArtSprites.Portrait(last.Def.ArtKey) : ArtSprites.Hub("bldg-summon"), Palette.UiPanel);
+            ArtSprites.Apply(preview,
+                homeTab == HomeTab.Shop
+                    ? ArtSprites.Hub("bldg-shop")
+                    : (last != null ? ArtSprites.Portrait(last.Def.ArtKey) : ArtSprites.Hub("bldg-summon")),
+                Palette.UiPanel);
 
             var buy = Button(homeBody, "", () =>
             {
@@ -493,6 +690,8 @@ namespace StoneSummoner.UI
             homeDynamic.Add(buy.gameObject);
             PlaceBottomAction(buy.GetComponent<RectTransform>(), 0);
             DecorateCostButton(buy, "스크롤", "gold", IslandState.ScrollGoldCost);
+
+            if (homeTab == HomeTab.Shop) return;
 
             var sum = Button(homeBody, "소환", () =>
             {
@@ -593,7 +792,7 @@ namespace StoneSummoner.UI
 
         void FillStages(IslandState island)
         {
-            homeTitle.text = "출정";
+            homeTitle.text = homeTab == HomeTab.Dojo ? "진문 수련장" : "출정";
             var stages = StageCatalog.All;
             var start = Mathf.Max(0, island.ClearedStageIndex);
             var shown = 0;

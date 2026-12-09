@@ -68,6 +68,9 @@ namespace StoneSummoner.UI
 
         public static Sprite Hub(string stem) => Load(ArtPaths.HubBuilding(stem));
 
+        public static Sprite HomeIsland() => Load(ArtPaths.HomeIsland());
+        public static Sprite HomeSky() => Load(ArtPaths.HomeSky());
+
         public static Sprite Res(string stem) =>
             Load($"{ArtPaths.ResRoot}/{stem}.png");
 

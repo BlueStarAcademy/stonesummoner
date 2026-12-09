@@ -131,5 +131,10 @@ namespace StoneSummoner.Loop
                 ? $"강화 완료 (−{IslandState.EnhanceGoldCost})"
                 : "강화 실패";
         }
+
+        public string TryWish()
+        {
+            return Island.TryWish() ? "소원 완료" : "오늘은 이미 소원함";
+        }
     }
 }
