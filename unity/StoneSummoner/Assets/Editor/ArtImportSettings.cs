@@ -10,17 +10,21 @@ namespace StoneSummoner.EditorTools
     {
         void OnPreprocessTexture()
         {
-            if (!assetPath.Replace('\\', '/').Contains("/Art/")) return;
+            if (!assetPath.Replace('\\', '/').Contains("/Resources/Art/")) return;
             var importer = (TextureImporter)assetImporter;
             importer.textureType = TextureImporterType.Sprite;
             importer.spriteImportMode = SpriteImportMode.Single;
             importer.alphaIsTransparency = true;
             importer.mipmapEnabled = false;
             importer.npotScale = TextureImporterNPOTScale.None;
-            if (assetPath.Contains("/monster/") || assetPath.Contains("/Monster/"))
+            if (assetPath.Contains("/Home/") || assetPath.Contains("/home-island"))
+                importer.maxTextureSize = 4096;
+            else if (assetPath.Contains("/monster/") || assetPath.Contains("/Monster/"))
                 importer.maxTextureSize = 1024;
-            else if (assetPath.Contains("/Battle/Bg") || assetPath.Contains("/battle/bg"))
+            else if (assetPath.Contains("/Battle/Bg") || assetPath.Contains("/Battle\\Bg") || assetPath.Contains("/battle/bg"))
                 importer.maxTextureSize = 2048;
+            else if (assetPath.Contains("/Hub/"))
+                importer.maxTextureSize = 1024;
             else
                 importer.maxTextureSize = 512;
         }

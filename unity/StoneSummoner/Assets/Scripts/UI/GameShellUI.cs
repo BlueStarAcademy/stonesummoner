@@ -136,47 +136,49 @@ namespace StoneSummoner.UI
         {
             var panel = Panel("Home", parent, Palette.Floor);
 
-            // Full-bleed sky behind the pannable island map
+            // Fixed sky (does not pan) — painted island bg
             var sky = ImageChild(panel.transform, "Sky");
             Stretch(sky.rectTransform);
             ArtSprites.Apply(sky, ArtSprites.HomeSky() ?? ArtSprites.Hub("hub-chamber-bg"), Palette.Floor);
             sky.preserveAspect = false;
+            sky.raycastTarget = false;
 
             // Map viewport (between HUD and bottom nav)
-            var viewportGo = new GameObject("MapViewport", typeof(RectTransform), typeof(Image), typeof(Mask));
+            var viewportGo = new GameObject("MapViewport", typeof(RectTransform), typeof(RectMask2D));
             viewportGo.transform.SetParent(panel.transform, false);
             var viewport = viewportGo.GetComponent<RectTransform>();
             viewport.anchorMin = new Vector2(0f, 0.12f);
             viewport.anchorMax = new Vector2(1f, 0.88f);
             viewport.offsetMin = Vector2.zero;
             viewport.offsetMax = Vector2.zero;
-            var vpImg = viewportGo.GetComponent<Image>();
-            vpImg.color = new Color(1, 1, 1, 0.01f);
-            viewportGo.GetComponent<Mask>().showMaskGraphic = false;
 
+            // Match painted island aspect (1867×2800)
+            const float mapW = 1867f;
+            const float mapH = 2800f;
             var contentGo = new GameObject("IslandMap", typeof(RectTransform), typeof(Image));
             contentGo.transform.SetParent(viewportGo.transform, false);
             var content = contentGo.GetComponent<RectTransform>();
             content.anchorMin = content.anchorMax = new Vector2(0.5f, 0.5f);
             content.pivot = new Vector2(0.5f, 0.5f);
-            content.sizeDelta = new Vector2(2200, 2800);
+            content.sizeDelta = new Vector2(mapW, mapH);
             content.anchoredPosition = Vector2.zero;
-            var contentImg = contentGo.GetComponent<Image>();
-            contentImg.color = new Color(1, 1, 1, 0.01f);
+            content.localScale = Vector3.one;
 
-            var islandArt = ImageChild(contentGo.transform, "IslandArt");
-            Stretch(islandArt.rectTransform);
+            var islandArt = contentGo.GetComponent<Image>();
             islandArt.preserveAspect = false;
-            ArtSprites.Apply(islandArt, ArtSprites.HomeIsland(), new Color(0.15f, 0.2f, 0.35f, 1f));
+            islandArt.raycastTarget = true;
+            ArtSprites.Apply(islandArt, ArtSprites.HomeIsland(), new Color(0.15f, 0.22f, 0.38f, 1f));
+            islandArt.preserveAspect = false; // fill map rect exactly so % pads match paint
 
             islandPan = contentGo.AddComponent<IslandMapPan>();
             islandPan.Content = content;
             islandPan.Viewport = viewport;
-            // Also allow dragging from empty viewport
-            var panCatcher = viewportGo.AddComponent<IslandMapPan>();
-            panCatcher.Content = content;
-            panCatcher.Viewport = viewport;
-            islandPan = panCatcher;
+            islandPan.MinZoom = 0.5f;
+            islandPan.MaxZoom = 2.6f;
+
+            // Spot size tracks map width (SW-style relative pads)
+            var spotW = mapW * 0.118f;
+            var spotH = spotW * 1.18f;
 
             buildingBubbles.Clear();
             foreach (var spot in IslandLayout.Spots)
@@ -188,27 +190,31 @@ namespace StoneSummoner.UI
                 var nx = spot.XPct / 100f;
                 var ny = spot.YPct / 100f;
                 rt.anchorMin = rt.anchorMax = new Vector2(nx, 1f - ny);
-                rt.pivot = new Vector2(0.5f, 0.15f);
-                rt.sizeDelta = new Vector2(220, 260);
+                rt.pivot = new Vector2(0.5f, 0.12f);
+                rt.sizeDelta = new Vector2(spotW, spotH);
 
-                var img = go.GetComponent<Image>();
-                img.color = new Color(1, 1, 1, 0.01f);
-                ArtSprites.Apply(img, ArtSprites.Hub(spot.ArtStem), new Color(1, 1, 1, 0.01f));
+                var hit = go.GetComponent<Image>();
+                hit.color = new Color(1, 1, 1, 0.001f);
+                hit.raycastTarget = true;
 
                 var art = ImageChild(go.transform, "art");
-                art.rectTransform.anchorMin = new Vector2(0.05f, 0.22f);
-                art.rectTransform.anchorMax = new Vector2(0.95f, 1f);
+                art.rectTransform.anchorMin = new Vector2(0.02f, 0.18f);
+                art.rectTransform.anchorMax = new Vector2(0.98f, 1f);
+                art.raycastTarget = false;
                 ArtSprites.Apply(art, ArtSprites.Hub(spot.ArtStem), Palette.UiPanel);
+                art.preserveAspect = true;
 
-                var name = Label(go.transform, spot.LabelKo, 22, Palette.UiText, FontStyle.Bold);
+                var name = Label(go.transform, spot.LabelKo, 28, Palette.UiText, FontStyle.Bold);
+                name.raycastTarget = false;
                 name.rectTransform.anchorMin = new Vector2(0f, 0f);
-                name.rectTransform.anchorMax = new Vector2(1f, 0.22f);
+                name.rectTransform.anchorMax = new Vector2(1f, 0.2f);
                 name.rectTransform.offsetMin = Vector2.zero;
                 name.rectTransform.offsetMax = Vector2.zero;
 
-                var bubble = Label(go.transform, "", 20, Palette.Accent, FontStyle.Bold);
-                bubble.rectTransform.anchorMin = new Vector2(0.15f, 0.88f);
-                bubble.rectTransform.anchorMax = new Vector2(0.85f, 1.08f);
+                var bubble = Label(go.transform, "", 26, Palette.Accent, FontStyle.Bold);
+                bubble.raycastTarget = false;
+                bubble.rectTransform.anchorMin = new Vector2(0.2f, 0.9f);
+                bubble.rectTransform.anchorMax = new Vector2(0.8f, 1.12f);
                 buildingBubbles[id] = bubble;
 
                 go.GetComponent<Button>().onClick.AddListener(() =>
@@ -294,6 +300,13 @@ namespace StoneSummoner.UI
             }
 
             return panel;
+        }
+
+        System.Collections.IEnumerator FitIslandNextFrame()
+        {
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            islandPan?.FitAndCenter(1.7f, 0.47f, 0.40f);
         }
 
         void CloseFacility()
@@ -552,8 +565,8 @@ namespace StoneSummoner.UI
             if (state == RunState.Home)
             {
                 CloseFacility();
-                islandPan?.CenterOnNormalized(0.47f, 0.42f);
                 RefreshHomeHud();
+                StartCoroutine(FitIslandNextFrame());
             }
             if (state == RunState.Battle)
             {

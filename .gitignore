@@ -41,9 +41,9 @@ apps/web/public/art/battle/_src/
 apps/web/public/audio/_tmp/
 
 # Unity (unity/StoneSummoner)
-# Junction to apps/web/public/art — do not commit duplicate art
-unity/StoneSummoner/Assets/Art/Web/
-unity/StoneSummoner/Assets/Art/Web.meta
+# Do not junction web art into Unity Resources
+unity/StoneSummoner/Assets/Resources/Art/Web/
+unity/StoneSummoner/Assets/Resources/Art/Web.meta
 unity/**/[Ll]ibrary/
 unity/**/[Tt]emp/
 unity/**/[Oo]bj/

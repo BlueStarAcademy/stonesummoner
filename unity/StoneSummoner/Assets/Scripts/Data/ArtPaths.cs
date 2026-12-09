@@ -1,30 +1,37 @@
 namespace StoneSummoner.Data
 {
+    /// <summary>
+    /// Runtime paths are Resources-relative (no extension).
+    /// Editor also resolves the same keys under Assets/Resources/Art.
+    /// </summary>
     public static class ArtPaths
     {
-        public const string HubRoot = "Assets/Art/Hub";
-        public const string HomeRoot = "Assets/Art/Home";
-        public const string ResRoot = "Assets/Art/UI/Res";
-        public const string BattleBgRoot = "Assets/Art/Battle/Bg";
-        public const string MonsterRoot = "Assets/Art/Monster";
+        public const string HubRoot = "Art/Hub";
+        public const string HomeRoot = "Art/Home";
+        public const string ResRoot = "Art/UI/Res";
+        public const string BattleBgRoot = "Art/Battle/Bg";
+        public const string MonsterRoot = "Art/Monster";
 
-        public static string HomeIsland() => $"{HomeRoot}/home-island-tri.png";
-        public static string HomeSky() => $"{HomeRoot}/home-island-bg.png";
+        public static string HomeIsland() => $"{HomeRoot}/home-island-tri";
+        public static string HomeSky() => $"{HomeRoot}/home-island-bg";
 
         public static string Portrait(string artKey) =>
-            $"{MonsterRoot}/{artKey}.png";
+            $"{MonsterRoot}/{artKey}";
 
         public static string BattleFront(string artKey) =>
-            $"{MonsterRoot}/Battle/{artKey}-front.png";
+            $"{MonsterRoot}/Battle/{artKey}-front";
 
         public static string SkillIcon(string familyId, string element, int slot1Based) =>
-            $"{MonsterRoot}/Skill/{familyId}-{element}-s{slot1Based}.png";
+            $"{MonsterRoot}/Skill/{familyId}-{element}-s{slot1Based}";
 
         public static string HubBuilding(string stem) =>
-            $"{HubRoot}/{stem}.png";
+            $"{HubRoot}/{stem}";
 
         public static string BattleBg(string id) =>
-            $"{BattleBgRoot}/{id}.png";
+            $"{BattleBgRoot}/{id}";
+
+        public static string ResIcon(string stem) =>
+            $"{ResRoot}/{stem}";
 
         public static string ElementKey(Element el) => el switch
         {

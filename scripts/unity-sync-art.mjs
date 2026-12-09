@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Sync curated web art → Unity Assets/Art as PNG (Unity ignores WebP).
+ * Sync curated web art → Unity Assets/Resources/Art as PNG (mobile Resources.Load).
  * Full roster art is huge; sync starters + MQ enemy pool + a few summon families.
  */
 import {
@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = join(__dirname, "..");
 const srcArt = join(root, "apps/web/public/art");
-const dstArt = join(root, "unity/StoneSummoner/Assets/Art");
+const dstArt = join(root, "unity/StoneSummoner/Assets/Resources/Art");
 const sharp = (await import("sharp")).default;
 
 const ELEMENTS = ["fire", "water", "wind", "light", "dark"];

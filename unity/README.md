@@ -12,7 +12,7 @@ Editor: **6000.3.30f1** (+ Android Build Support)
 
 ### 아트·데이터 동기화
 
-Unity는 WebP를 스프라이트로 안 읽으므로 PNG로 변환해 `Assets/Art`에 둔다.
+Unity는 WebP를 스프라이트로 안 읽으므로 PNG로 변환해 **`Assets/Resources/Art`**에 둔다 (모바일 `Resources.Load`).
 
 ```bat
 node scripts/unity-export-data.mjs
@@ -20,7 +20,8 @@ node scripts/unity-sync-art.mjs
 ```
 
 - 데이터: `Assets/Resources/Data/monsters.json` (375) · `stages.json` (91)
-- 아트: Hub / UI Res / Battle BG + 큐레이션 몬스터 PNG
+- 아트: Home 섬 / Hub / UI Res / Battle BG + 큐레이션 몬스터 PNG
+- 섬 맵: 드래그 패닝 + 핀치/휠 줌 (배경·건물 동일 스케일)
 - 에디터 메뉴 **StoneSummoner/Reimport Art Sprites**
 
 ## 한 번에 열기
