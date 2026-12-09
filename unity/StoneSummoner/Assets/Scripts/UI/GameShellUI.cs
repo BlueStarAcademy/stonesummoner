@@ -42,16 +42,32 @@ namespace StoneSummoner.UI
         Image battleBg;
         Text amplifyText;
         Text manaText;
+        Image manaFill;
         Text battleLog;
         GameObject boardHost;
         readonly List<Image> cellImages = new List<Image>();
-        readonly List<Image> unitPortraits = new List<Image>();
-        readonly List<Text> unitLines = new List<Text>();
+        readonly List<FighterSlot> enemySlots = new List<FighterSlot>();
+        readonly List<FighterSlot> allySlots = new List<FighterSlot>();
+        readonly Dictionary<string, int> lastUnitHp = new Dictionary<string, int>();
         readonly List<Image> skillIcons = new List<Image>();
         readonly List<Button> skillButtons = new List<Button>();
         readonly List<Text> skillLabels = new List<Text>();
         Button ultButton;
         int boardSize = 5;
+
+        SummonRevealFX summonFx;
+        BattleFX battleFx;
+
+        sealed class FighterSlot
+        {
+            public GameObject Root;
+            public RectTransform Rt;
+            public Image Still;
+            public Image Frame;
+            public Image HpFill;
+            public Image AtbFill;
+            public Text NameText;
+        }
 
         Text endTitle;
         Text endBody;
@@ -67,6 +83,10 @@ namespace StoneSummoner.UI
             homePanel = BuildHome(safeRoot);
             battlePanel = BuildBattle(safeRoot);
             endPanel = BuildEnd(safeRoot);
+
+            summonFx = gameObject.AddComponent<SummonRevealFX>();
+            summonFx.Init(safeRoot);
+
             GameLoop.Instance.StateChanged += OnState;
             OnState(GameLoop.Instance.State);
         }
@@ -412,32 +432,107 @@ namespace StoneSummoner.UI
             var panel = Panel("Battle", parent, Palette.Floor);
             battleBg = ImageChild(panel.transform, "BattleBg");
             Stretch(battleBg.rectTransform);
+            battleBg.preserveAspect = false;
             battleBg.color = Color.white;
+            battleBg.raycastTarget = false;
 
-            amplifyText = Label(panel.transform, "Amp 1.00", 28, Palette.Accent, FontStyle.Bold);
-            amplifyText.rectTransform.anchoredPosition = new Vector2(0, 860);
+            // Subtle top/bottom vignette so units & HUD read cleanly over painted BG
+            var topBar = new GameObject("TopHud", typeof(RectTransform), typeof(Image));
+            topBar.transform.SetParent(panel.transform, false);
+            var topRt = topBar.GetComponent<RectTransform>();
+            topRt.anchorMin = new Vector2(0.03f, 0.92f);
+            topRt.anchorMax = new Vector2(0.97f, 0.985f);
+            topRt.offsetMin = Vector2.zero;
+            topRt.offsetMax = Vector2.zero;
+            topBar.GetComponent<Image>().color = new Color(0.04f, 0.03f, 0.08f, 0.65f);
 
-            manaText = Label(panel.transform, "Mana 0/100", 22, Palette.UiText);
-            manaText.rectTransform.anchoredPosition = new Vector2(0, 800);
+            amplifyText = Label(topBar.transform, "Amp 1.00", 26, Palette.Accent, FontStyle.Bold);
+            amplifyText.alignment = TextAnchor.MiddleLeft;
+            amplifyText.rectTransform.anchorMin = new Vector2(0.03f, 0f);
+            amplifyText.rectTransform.anchorMax = new Vector2(0.55f, 1f);
+            amplifyText.rectTransform.offsetMin = Vector2.zero;
+            amplifyText.rectTransform.offsetMax = Vector2.zero;
 
-            battleLog = Label(panel.transform, "", 22, Palette.UiText);
-            battleLog.rectTransform.anchoredPosition = new Vector2(0, 740);
-            battleLog.rectTransform.sizeDelta = new Vector2(960, 70);
+            // Mana gauge in top right
+            var manaBg = new GameObject("ManaBar", typeof(RectTransform), typeof(Image));
+            manaBg.transform.SetParent(topBar.transform, false);
+            var mRt = manaBg.GetComponent<RectTransform>();
+            mRt.anchorMin = new Vector2(0.58f, 0.22f);
+            mRt.anchorMax = new Vector2(0.97f, 0.78f);
+            mRt.offsetMin = Vector2.zero;
+            mRt.offsetMax = Vector2.zero;
+            manaBg.GetComponent<Image>().color = new Color(0.1f, 0.12f, 0.22f, 0.9f);
+
+            var manaFillGo = new GameObject("Fill", typeof(RectTransform), typeof(Image));
+            manaFillGo.transform.SetParent(manaBg.transform, false);
+            manaFill = manaFillGo.GetComponent<Image>();
+            manaFill.color = new Color(0.32f, 0.72f, 1f, 0.95f);
+            var mfRt = manaFill.rectTransform;
+            mfRt.anchorMin = Vector2.zero;
+            mfRt.anchorMax = new Vector2(0f, 1f);
+            mfRt.offsetMin = Vector2.zero;
+            mfRt.offsetMax = Vector2.zero;
+
+            manaText = Label(manaBg.transform, "마나 0/100", 20, Palette.UiText, FontStyle.Bold);
+            Stretch(manaText.rectTransform);
+
+            // Enemy lineup (top arena)
+            enemySlots.Clear();
+            var enemyRow = new GameObject("Enemies", typeof(RectTransform));
+            enemyRow.transform.SetParent(panel.transform, false);
+            var erRt = enemyRow.GetComponent<RectTransform>();
+            erRt.anchorMin = new Vector2(0.03f, 0.73f);
+            erRt.anchorMax = new Vector2(0.97f, 0.91f);
+            erRt.offsetMin = Vector2.zero;
+            erRt.offsetMax = Vector2.zero;
+            for (var i = 0; i < 4; i++)
+                enemySlots.Add(BuildFighterSlot(enemyRow.transform, i, false));
+
+            battleLog = Label(panel.transform, "", 22, Palette.Accent, FontStyle.Bold);
+            battleLog.rectTransform.anchorMin = new Vector2(0.05f, 0.69f);
+            battleLog.rectTransform.anchorMax = new Vector2(0.95f, 0.73f);
+            battleLog.rectTransform.offsetMin = Vector2.zero;
+            battleLog.rectTransform.offsetMax = Vector2.zero;
+
+            // Center magic circle board
+            var circleBg = ImageChild(panel.transform, "BoardCircle");
+            circleBg.rectTransform.anchorMin = new Vector2(0.08f, 0.31f);
+            circleBg.rectTransform.anchorMax = new Vector2(0.92f, 0.69f);
+            circleBg.rectTransform.offsetMin = Vector2.zero;
+            circleBg.rectTransform.offsetMax = Vector2.zero;
+            circleBg.raycastTarget = false;
+            ArtSprites.Apply(circleBg, ArtSprites.Hub("forge-circle"), new Color(0.15f, 0.12f, 0.24f, 0.35f));
+            circleBg.color = new Color(1f, 0.92f, 0.75f, 0.45f);
 
             boardHost = new GameObject("Board", typeof(RectTransform));
             boardHost.transform.SetParent(panel.transform, false);
             var boardRt = boardHost.GetComponent<RectTransform>();
-            boardRt.anchorMin = new Vector2(0.5f, 0.5f);
-            boardRt.anchorMax = new Vector2(0.5f, 0.5f);
-            boardRt.sizeDelta = new Vector2(780, 780);
-            boardRt.anchoredPosition = new Vector2(0, 40);
+            boardRt.anchorMin = new Vector2(0.5f, 0.50f);
+            boardRt.anchorMax = new Vector2(0.5f, 0.50f);
+            boardRt.sizeDelta = new Vector2(680, 680);
+            boardRt.anchoredPosition = Vector2.zero;
             RebuildBoard(5);
 
+            // Ally lineup (bottom arena)
+            allySlots.Clear();
+            var allyRow = new GameObject("Allies", typeof(RectTransform));
+            allyRow.transform.SetParent(panel.transform, false);
+            var arRt = allyRow.GetComponent<RectTransform>();
+            arRt.anchorMin = new Vector2(0.03f, 0.13f);
+            arRt.anchorMax = new Vector2(0.97f, 0.31f);
+            arRt.offsetMin = Vector2.zero;
+            arRt.offsetMax = Vector2.zero;
+            for (var i = 0; i < 4; i++)
+                allySlots.Add(BuildFighterSlot(allyRow.transform, i, true));
+
+            // Skill bar + Jinmun ult (bottom dock)
             var skillBar = new GameObject("SkillBar", typeof(RectTransform));
             skillBar.transform.SetParent(panel.transform, false);
             var sRt = skillBar.GetComponent<RectTransform>();
-            sRt.anchorMin = new Vector2(0.05f, 0.18f);
-            sRt.anchorMax = new Vector2(0.95f, 0.28f);
+            sRt.anchorMin = new Vector2(0.03f, 0.02f);
+            sRt.anchorMax = new Vector2(0.73f, 0.12f);
+            sRt.offsetMin = Vector2.zero;
+            sRt.offsetMax = Vector2.zero;
             skillButtons.Clear();
             skillLabels.Clear();
             skillIcons.Clear();
@@ -452,60 +547,114 @@ namespace StoneSummoner.UI
                 var brt = btn.GetComponent<RectTransform>();
                 brt.anchorMin = new Vector2(i / 3f, 0);
                 brt.anchorMax = new Vector2((i + 1) / 3f, 1);
-                brt.offsetMin = new Vector2(8, 0);
-                brt.offsetMax = new Vector2(-8, 0);
+                brt.offsetMin = new Vector2(5, 0);
+                brt.offsetMax = new Vector2(-5, 0);
 
                 var ico = ImageChild(btn.transform, "SkillIco");
-                ico.rectTransform.anchorMin = new Vector2(0.1f, 0.25f);
-                ico.rectTransform.anchorMax = new Vector2(0.4f, 0.9f);
+                ico.rectTransform.anchorMin = new Vector2(0.06f, 0.12f);
+                ico.rectTransform.anchorMax = new Vector2(0.42f, 0.88f);
                 skillIcons.Add(ico);
 
-                var lab = Label(btn.transform, $"S{i + 1}", 22, Palette.UiText, FontStyle.Bold);
-                lab.rectTransform.anchorMin = new Vector2(0.42f, 0.1f);
-                lab.rectTransform.anchorMax = new Vector2(0.95f, 0.9f);
+                var lab = Label(btn.transform, $"S{i + 1}", 20, Palette.UiText, FontStyle.Bold);
+                lab.rectTransform.anchorMin = new Vector2(0.44f, 0.08f);
+                lab.rectTransform.anchorMax = new Vector2(0.96f, 0.92f);
                 skillButtons.Add(btn);
                 skillLabels.Add(lab);
             }
 
             ultButton = Button(panel.transform, "진문", () =>
             {
-                GameDirector.Instance.Battle?.TrySummonerUlt();
+                if (GameDirector.Instance.Battle != null && GameDirector.Instance.Battle.TrySummonerUlt())
+                {
+                    battleFx?.Flash(new Color(1f, 0.85f, 0.3f, 0.72f), 0.35f);
+                    battleFx?.ScreenShake(22f, 0.30f);
+                }
                 RefreshBattle();
             });
-            ultButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(0, -560);
-            ultButton.GetComponent<RectTransform>().sizeDelta = new Vector2(420, 88);
+            var urt = ultButton.GetComponent<RectTransform>();
+            urt.anchorMin = new Vector2(0.75f, 0.02f);
+            urt.anchorMax = new Vector2(0.97f, 0.12f);
+            urt.offsetMin = Vector2.zero;
+            urt.offsetMax = Vector2.zero;
+            ultButton.GetComponent<Image>().color = new Color(0.55f, 0.38f, 0.12f, 0.95f);
 
-            var roster = new GameObject("Units", typeof(RectTransform));
-            roster.transform.SetParent(panel.transform, false);
-            var rRt = roster.GetComponent<RectTransform>();
-            rRt.anchorMin = new Vector2(0.04f, 0.01f);
-            rRt.anchorMax = new Vector2(0.96f, 0.16f);
-            unitLines.Clear();
-            unitPortraits.Clear();
-            for (var i = 0; i < 6; i++)
-            {
-                var slot = new GameObject($"u{i}", typeof(RectTransform), typeof(Image));
-                slot.transform.SetParent(roster.transform, false);
-                var srt = slot.GetComponent<RectTransform>();
-                srt.anchorMin = new Vector2((i % 3) / 3f, i < 3 ? 0.5f : 0f);
-                srt.anchorMax = new Vector2(((i % 3) + 1) / 3f, i < 3 ? 1f : 0.5f);
-                srt.offsetMin = new Vector2(4, 2);
-                srt.offsetMax = new Vector2(-4, -2);
-                slot.GetComponent<Image>().color = new Color(0, 0, 0, 0.35f);
-
-                var portrait = ImageChild(slot.transform, "p");
-                portrait.rectTransform.anchorMin = new Vector2(0.02f, 0.1f);
-                portrait.rectTransform.anchorMax = new Vector2(0.32f, 0.9f);
-                unitPortraits.Add(portrait);
-
-                var line = Label(slot.transform, "", 18, Palette.UiText);
-                line.alignment = TextAnchor.MiddleLeft;
-                line.rectTransform.anchorMin = new Vector2(0.34f, 0);
-                line.rectTransform.anchorMax = new Vector2(0.98f, 1);
-                unitLines.Add(line);
-            }
+            battleFx = gameObject.AddComponent<BattleFX>();
+            battleFx.Init(panel.GetComponent<RectTransform>(), panel.transform);
 
             return panel;
+        }
+
+        FighterSlot BuildFighterSlot(Transform parent, int index, bool ally)
+        {
+            var root = new GameObject($"slot_{index}", typeof(RectTransform), typeof(Image));
+            root.transform.SetParent(parent, false);
+            var rt = root.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(index * 0.25f, 0f);
+            rt.anchorMax = new Vector2((index + 1) * 0.25f, 1f);
+            rt.offsetMin = new Vector2(5, 4);
+            rt.offsetMax = new Vector2(-5, -4);
+            var frame = root.GetComponent<Image>();
+            frame.color = new Color(0.05f, 0.04f, 0.1f, 0.45f);
+
+            var still = ImageChild(root.transform, "Still");
+            still.rectTransform.anchorMin = new Vector2(0.04f, 0.24f);
+            still.rectTransform.anchorMax = new Vector2(0.96f, 0.98f);
+            still.rectTransform.offsetMin = Vector2.zero;
+            still.rectTransform.offsetMax = Vector2.zero;
+            still.raycastTarget = false;
+
+            var name = Label(root.transform, "", 18, Palette.UiText, FontStyle.Bold);
+            name.rectTransform.anchorMin = new Vector2(0.04f, 0.14f);
+            name.rectTransform.anchorMax = new Vector2(0.96f, 0.25f);
+            name.rectTransform.offsetMin = Vector2.zero;
+            name.rectTransform.offsetMax = Vector2.zero;
+
+            var hpBg = new GameObject("HpBg", typeof(RectTransform), typeof(Image));
+            hpBg.transform.SetParent(root.transform, false);
+            var hbr = hpBg.GetComponent<RectTransform>();
+            hbr.anchorMin = new Vector2(0.06f, 0.08f);
+            hbr.anchorMax = new Vector2(0.94f, 0.14f);
+            hbr.offsetMin = Vector2.zero;
+            hbr.offsetMax = Vector2.zero;
+            hpBg.GetComponent<Image>().color = new Color(0.12f, 0.06f, 0.08f, 0.9f);
+
+            var hpFillGo = new GameObject("HpFill", typeof(RectTransform), typeof(Image));
+            hpFillGo.transform.SetParent(hpBg.transform, false);
+            var hpFill = hpFillGo.GetComponent<Image>();
+            hpFill.color = ally ? Palette.Heal : Palette.Danger;
+            hpFill.rectTransform.anchorMin = Vector2.zero;
+            hpFill.rectTransform.anchorMax = Vector2.one;
+            hpFill.rectTransform.offsetMin = Vector2.zero;
+            hpFill.rectTransform.offsetMax = Vector2.zero;
+
+            var atbBg = new GameObject("AtbBg", typeof(RectTransform), typeof(Image));
+            atbBg.transform.SetParent(root.transform, false);
+            var abr = atbBg.GetComponent<RectTransform>();
+            abr.anchorMin = new Vector2(0.06f, 0.03f);
+            abr.anchorMax = new Vector2(0.94f, 0.07f);
+            abr.offsetMin = Vector2.zero;
+            abr.offsetMax = Vector2.zero;
+            atbBg.GetComponent<Image>().color = new Color(0.08f, 0.1f, 0.18f, 0.9f);
+
+            var atbFillGo = new GameObject("AtbFill", typeof(RectTransform), typeof(Image));
+            atbFillGo.transform.SetParent(atbBg.transform, false);
+            var atbFill = atbFillGo.GetComponent<Image>();
+            atbFill.color = new Color(0.35f, 0.78f, 1f, 0.95f);
+            atbFill.rectTransform.anchorMin = Vector2.zero;
+            atbFill.rectTransform.anchorMax = new Vector2(0f, 1f);
+            atbFill.rectTransform.offsetMin = Vector2.zero;
+            atbFill.rectTransform.offsetMax = Vector2.zero;
+
+            return new FighterSlot
+            {
+                Root = root,
+                Rt = rt,
+                Still = still,
+                Frame = frame,
+                HpFill = hpFill,
+                AtbFill = atbFill,
+                NameText = name
+            };
         }
 
         void RebuildBoard(int size)
@@ -570,6 +719,7 @@ namespace StoneSummoner.UI
             }
             if (state == RunState.Battle)
             {
+                lastUnitHp.Clear();
                 if (GameDirector.Instance.Battle != null)
                 {
                     GameDirector.Instance.Battle.Changed += RefreshBattle;
@@ -708,7 +858,13 @@ namespace StoneSummoner.UI
 
             var sum = Button(homeBody, "소환", () =>
             {
+                var before = island.Roster.Owned.Count;
                 GameDirector.Instance.StatusMessage = GameDirector.Instance.TrySummon();
+                if (island.Roster.Owned.Count > before && summonFx != null)
+                {
+                    var summoned = island.Roster.Owned[island.Roster.Owned.Count - 1];
+                    summonFx.Play(summoned, RefreshHome);
+                }
                 RefreshHome();
             });
             homeDynamic.Add(sum.gameObject);
@@ -885,9 +1041,12 @@ namespace StoneSummoner.UI
             if (battle == null) return;
 
             ArtSprites.Apply(battleBg, ArtSprites.BattleBg(battle.BattleBgId), Palette.Floor);
-            amplifyText.text = $"Amp {battle.Amplify:0.00} · {(battle.WaitingForSkill ? "스킬" : battle.NextPlayerColor == StoneColor.Black ? "착수" : "적...")}";
+            battleBg.preserveAspect = false;
+            amplifyText.text = $"Amp {battle.Amplify:0.00} · {(battle.WaitingForSkill ? "스킬 선택" : battle.NextPlayerColor == StoneColor.Black ? "착수" : "적 턴")}";
             var sm = battle.AllySummoner;
             manaText.text = sm == null ? "" : $"마나 {sm.Mana}/{sm.ManaMax}";
+            if (manaFill != null && sm != null)
+                manaFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(sm.Mana / (float)Mathf.Max(1, sm.ManaMax)), 1f);
             battleLog.text = battle.LastLog;
 
             if (battle.Board.Size != boardSize) RebuildBoard(battle.Board.Size);
@@ -897,7 +1056,7 @@ namespace StoneSummoner.UI
             {
                 var img = cellImages[y * boardSize + x];
                 var stone = battle.Board.At(new Point(x, y));
-                if (stone == null) img.color = new Color(Palette.Board.r, Palette.Board.g, Palette.Board.b, 0.82f);
+                if (stone == null) img.color = new Color(Palette.Board.r, Palette.Board.g, Palette.Board.b, 0.68f);
                 else if (stone == StoneColor.Black) img.color = Palette.AllyStone;
                 else img.color = Palette.EnemyStone;
             }
@@ -925,28 +1084,73 @@ namespace StoneSummoner.UI
             }
 
             if (ultButton != null)
-                ultButton.interactable = sm != null && sm.Mana >= sm.ManaMax && !battle.WaitingForSkill && !battle.Finished;
-
-            var monsters = new List<BattleUnit>();
-            foreach (var u in battle.Units)
-                if (u.Kind == UnitKind.Monster) monsters.Add(u);
-            for (var i = 0; i < unitLines.Count; i++)
             {
-                if (i >= monsters.Count)
+                var ultReady = sm != null && sm.Mana >= sm.ManaMax && !battle.WaitingForSkill && !battle.Finished;
+                ultButton.interactable = ultReady;
+                ultButton.GetComponent<Image>().color = ultReady
+                    ? new Color(0.85f, 0.62f, 0.16f, 1f)
+                    : new Color(0.28f, 0.22f, 0.18f, 0.7f);
+            }
+
+            var enemies = new List<BattleUnit>();
+            var allies = new List<BattleUnit>();
+            foreach (var u in battle.Units)
+            {
+                if (u.Kind != UnitKind.Monster) continue;
+                if (u.Team == TeamId.Enemy) enemies.Add(u);
+                else allies.Add(u);
+            }
+
+            BindFighterRow(enemySlots, enemies, battle.PendingActor, true);
+            BindFighterRow(allySlots, allies, battle.PendingActor, false);
+        }
+
+        void BindFighterRow(List<FighterSlot> slots, List<BattleUnit> units, BattleUnit pendingActor, bool topSide)
+        {
+            for (var i = 0; i < slots.Count; i++)
+            {
+                var slot = slots[i];
+                if (i >= units.Count)
                 {
-                    unitLines[i].text = "";
-                    unitPortraits[i].sprite = null;
-                    unitPortraits[i].color = new Color(0, 0, 0, 0);
+                    slot.Root.SetActive(false);
                     continue;
                 }
-                var u = monsters[i];
-                var side = u.Team == TeamId.Ally ? "아군" : "적";
-                unitLines[i].color = u.Team == TeamId.Ally ? Palette.CharacterSecondary : Palette.EnemyPrimary;
-                unitLines[i].text = $"{side} {u.Name}\nHP {u.Hp}/{u.Stats.Hp}";
+                slot.Root.SetActive(true);
+                var u = units[i];
                 var mid = string.IsNullOrEmpty(u.MonsterId) ? u.Id : u.MonsterId;
                 var def = MonsterCatalog.Get(mid);
                 var artKey = def?.ArtKey ?? mid;
-                ArtSprites.Apply(unitPortraits[i], ArtSprites.BattleFront(artKey) ?? ArtSprites.Portrait(artKey), Palette.UiPanel);
+                ArtSprites.Apply(slot.Still, ArtSprites.BattleFront(artKey) ?? ArtSprites.Portrait(artKey), Palette.UiPanel);
+                slot.Still.color = u.Hp > 0 ? Color.white : new Color(0.35f, 0.35f, 0.35f, 0.45f);
+                slot.NameText.text = u.Name;
+
+                var hpPct = Mathf.Clamp01(u.Hp / (float)Mathf.Max(1, u.Stats.Hp));
+                slot.HpFill.rectTransform.anchorMax = new Vector2(hpPct, 1f);
+                var atbPct = Mathf.Clamp01(u.Atb / 100f);
+                slot.AtbFill.rectTransform.anchorMax = new Vector2(atbPct, 1f);
+
+                var isPending = pendingActor != null && pendingActor.Id == u.Id;
+                slot.Frame.color = isPending
+                    ? new Color(0.95f, 0.78f, 0.28f, 0.55f)
+                    : new Color(0.05f, 0.04f, 0.1f, 0.45f);
+
+                // Trigger hit/heal FX when HP changes
+                if (lastUnitHp.TryGetValue(u.Id, out var prevHp) && prevHp != u.Hp)
+                {
+                    var delta = u.Hp - prevHp;
+                    var heal = delta > 0;
+                    battleFx?.PunchUnit(slot.Rt, slot.Still, heal);
+                    var xOff = (i - 1.5f) * 230f;
+                    var yOff = topSide ? 580f : -520f;
+                    battleFx?.SpawnPopup(
+                        new Vector2(xOff, yOff),
+                        heal ? $"+{delta}" : delta.ToString(),
+                        heal ? Palette.Heal : (delta <= -350 ? Palette.Accent : Palette.Danger),
+                        delta <= -350 ? 44 : 34);
+                    if (!heal && delta <= -300)
+                        battleFx?.ScreenShake(12f, 0.18f);
+                }
+                lastUnitHp[u.Id] = u.Hp;
             }
         }
 
