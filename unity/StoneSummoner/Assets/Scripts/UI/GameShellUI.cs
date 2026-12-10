@@ -175,9 +175,9 @@ namespace StoneSummoner.UI
             viewport.offsetMin = Vector2.zero;
             viewport.offsetMax = Vector2.zero;
 
-            // Match painted island aspect (1867×2800)
-            const float mapW = 1867f;
-            const float mapH = 2800f;
+            // Match home-island-tri PNG (1366×2048; same aspect as legacy 1867×2800 layout %)
+            const float mapW = 1366f;
+            const float mapH = 2048f;
             var contentGo = new GameObject("IslandMap", typeof(RectTransform), typeof(Image));
             contentGo.transform.SetParent(viewportGo.transform, false);
             var content = contentGo.GetComponent<RectTransform>();
