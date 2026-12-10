@@ -25,7 +25,13 @@ namespace StoneSummoner.UI
 
         HomeTab homeTab = HomeTab.Hub;
         Transform homeBody;
+        RectTransform homeStaticRoot;
+        RectTransform homeFooter;
+        UiScrollList homeList;
         Text homeTitle;
+        readonly List<Button> navTabButtons = new List<Button>();
+        readonly HomeTab[] navTabIds =
+            { HomeTab.Hub, HomeTab.Summon, HomeTab.Party, HomeTab.Enhance, HomeTab.Stages };
         Text statusMsg;
         readonly List<GameObject> homeDynamic = new List<GameObject>();
         IslandMapPan islandPan;
@@ -144,11 +150,8 @@ namespace StoneSummoner.UI
             name.rectTransform.anchorMax = new Vector2(0.9f, 0.94f);
 
             var login = Button(panel.transform, "시작", () => GameLoop.Instance.GoHome());
-            var lrt = login.GetComponent<RectTransform>();
-            lrt.anchorMin = new Vector2(0.2f, 0.08f);
-            lrt.anchorMax = new Vector2(0.8f, 0.18f);
-            lrt.offsetMin = Vector2.zero;
-            lrt.offsetMax = Vector2.zero;
+            UiLayout.SetAnchors(login.GetComponent<RectTransform>(), 0.12f, 0.06f, 0.88f, 0.16f);
+            login.GetComponent<Image>().color = new Color(0.55f, 0.38f, 0.12f, 0.95f);
             return panel;
         }
 
@@ -167,8 +170,8 @@ namespace StoneSummoner.UI
             var viewportGo = new GameObject("MapViewport", typeof(RectTransform), typeof(RectMask2D));
             viewportGo.transform.SetParent(panel.transform, false);
             var viewport = viewportGo.GetComponent<RectTransform>();
-            viewport.anchorMin = new Vector2(0f, 0.12f);
-            viewport.anchorMax = new Vector2(1f, 0.88f);
+            viewport.anchorMin = new Vector2(0f, UiLayout.MapViewportBottom);
+            viewport.anchorMax = new Vector2(1f, UiLayout.MapViewportTop);
             viewport.offsetMin = Vector2.zero;
             viewport.offsetMax = Vector2.zero;
 
@@ -224,17 +227,13 @@ namespace StoneSummoner.UI
                 ArtSprites.Apply(art, ArtSprites.Hub(spot.ArtStem), Palette.UiPanel);
                 art.preserveAspect = true;
 
-                var name = Label(go.transform, spot.LabelKo, 28, Palette.UiText, FontStyle.Bold);
+                var name = UiLayout.LabelAnchored(go.transform, spot.LabelKo, 24, Palette.UiText, FontStyle.Bold,
+                    0f, 0f, 1f, 0.2f);
                 name.raycastTarget = false;
-                name.rectTransform.anchorMin = new Vector2(0f, 0f);
-                name.rectTransform.anchorMax = new Vector2(1f, 0.2f);
-                name.rectTransform.offsetMin = Vector2.zero;
-                name.rectTransform.offsetMax = Vector2.zero;
 
-                var bubble = Label(go.transform, "", 26, Palette.Accent, FontStyle.Bold);
+                var bubble = UiLayout.LabelAnchored(go.transform, "", 22, Palette.Accent, FontStyle.Bold,
+                    0.15f, 0.92f, 0.85f, 1.08f);
                 bubble.raycastTarget = false;
-                bubble.rectTransform.anchorMin = new Vector2(0.2f, 0.9f);
-                bubble.rectTransform.anchorMax = new Vector2(0.8f, 1.12f);
                 buildingBubbles[id] = bubble;
 
                 go.GetComponent<Button>().onClick.AddListener(() =>
@@ -248,8 +247,8 @@ namespace StoneSummoner.UI
             var hud = new GameObject("HUD", typeof(RectTransform));
             hud.transform.SetParent(panel.transform, false);
             var hudRt = hud.GetComponent<RectTransform>();
-            hudRt.anchorMin = new Vector2(0.03f, 0.9f);
-            hudRt.anchorMax = new Vector2(0.97f, 0.985f);
+            hudRt.anchorMin = new Vector2(0.03f, UiLayout.HudBottom);
+            hudRt.anchorMax = new Vector2(0.97f, UiLayout.HudTop);
             hudRt.offsetMin = Vector2.zero;
             hudRt.offsetMax = Vector2.zero;
             goldText = ResChip(hud.transform, "gold", 0);
@@ -257,66 +256,74 @@ namespace StoneSummoner.UI
             energyText = ResChip(hud.transform, "energy", 2);
             scrollText = ResChip(hud.transform, "scroll", 3);
 
-            statusMsg = Label(panel.transform, "", 22, Palette.UiText);
-            statusMsg.rectTransform.anchorMin = new Vector2(0.1f, 0.855f);
-            statusMsg.rectTransform.anchorMax = new Vector2(0.9f, 0.9f);
-            statusMsg.rectTransform.offsetMin = Vector2.zero;
-            statusMsg.rectTransform.offsetMax = Vector2.zero;
+            statusMsg = UiLayout.LabelAnchored(panel.transform, "", 22, Palette.UiText, FontStyle.Normal,
+                0.08f, 0.835f, 0.92f, 0.872f);
 
             // Soft facility overlay (keeps island visible behind light dim)
             facilityOverlay = new GameObject("FacilityOverlay", typeof(RectTransform), typeof(Image), typeof(Button));
             facilityOverlay.transform.SetParent(panel.transform, false);
             var foRt = facilityOverlay.GetComponent<RectTransform>();
             Stretch(foRt);
-            facilityOverlay.GetComponent<Image>().color = new Color(0.027f, 0.02f, 0.047f, 0.27f); // #07050c44
+            facilityOverlay.GetComponent<Image>().color = UiLayout.ModalScrim;
             facilityOverlay.GetComponent<Button>().onClick.AddListener(CloseFacility);
             facilityOverlay.SetActive(false);
 
             var sheet = new GameObject("Sheet", typeof(RectTransform), typeof(Image));
             sheet.transform.SetParent(facilityOverlay.transform, false);
             var sheetRt = sheet.GetComponent<RectTransform>();
-            sheetRt.anchorMin = new Vector2(0.04f, 0.14f);
-            sheetRt.anchorMax = new Vector2(0.96f, 0.84f);
-            sheetRt.offsetMin = Vector2.zero;
-            sheetRt.offsetMax = Vector2.zero;
-            sheet.GetComponent<Image>().color = new Color(0.08f, 0.06f, 0.12f, 0.94f);
-            // Block click-through close when tapping sheet
+            UiLayout.SetAnchors(sheetRt, 0.04f, 0.12f, 0.96f, 0.86f);
+            sheet.GetComponent<Image>().color = UiLayout.SheetFill;
             sheet.AddComponent<Button>().onClick.AddListener(() => { });
 
-            homeTitle = Label(sheet.transform, "", 36, Palette.Accent, FontStyle.Bold);
-            homeTitle.rectTransform.anchorMin = new Vector2(0.05f, 0.88f);
-            homeTitle.rectTransform.anchorMax = new Vector2(0.8f, 0.98f);
-            homeTitle.rectTransform.offsetMin = Vector2.zero;
-            homeTitle.rectTransform.offsetMax = Vector2.zero;
+            var header = new GameObject("Header", typeof(RectTransform), typeof(Image));
+            header.transform.SetParent(sheet.transform, false);
+            UiLayout.SetAnchors(header.GetComponent<RectTransform>(), 0f, 0.88f, 1f, 1f);
+            header.GetComponent<Image>().color = new Color(0.12f, 0.1f, 0.18f, 0.55f);
 
-            var close = Button(sheet.transform, "닫기", CloseFacility);
-            var crt = close.GetComponent<RectTransform>();
-            crt.anchorMin = new Vector2(0.72f, 0.88f);
-            crt.anchorMax = new Vector2(0.96f, 0.98f);
-            crt.offsetMin = Vector2.zero;
-            crt.offsetMax = Vector2.zero;
+            homeTitle = UiLayout.LabelAnchored(header.transform, "", 34, Palette.Accent, FontStyle.Bold,
+                0.05f, 0.1f, 0.68f, 0.9f, TextAnchor.MiddleLeft);
+
+            var close = Button(header.transform, "닫기", CloseFacility);
+            UiLayout.SetAnchors(close.GetComponent<RectTransform>(), 0.68f, 0.12f, 0.96f, 0.88f);
+
+            var footerGo = new GameObject("Footer", typeof(RectTransform));
+            footerGo.transform.SetParent(sheet.transform, false);
+            homeFooter = footerGo.GetComponent<RectTransform>();
+            UiLayout.SetAnchors(homeFooter, 0.04f, 0.03f, 0.96f, 0.11f);
 
             var body = new GameObject("Body", typeof(RectTransform));
             body.transform.SetParent(sheet.transform, false);
             var brt = body.GetComponent<RectTransform>();
-            brt.anchorMin = new Vector2(0.04f, 0.04f);
-            brt.anchorMax = new Vector2(0.96f, 0.86f);
-            brt.offsetMin = Vector2.zero;
-            brt.offsetMax = Vector2.zero;
+            UiLayout.SetAnchors(brt, 0.04f, 0.12f, 0.96f, 0.87f);
             homeBody = body.transform;
 
-            // Bottom nav — mobile SW-style
+            homeList = new UiScrollList(homeBody);
+            homeList.Scroll.gameObject.SetActive(false);
+
+            var staticGo = new GameObject("StaticBody", typeof(RectTransform));
+            staticGo.transform.SetParent(homeBody, false);
+            homeStaticRoot = staticGo.GetComponent<RectTransform>();
+            UiLayout.Stretch(homeStaticRoot);
+            homeStaticRoot.gameObject.SetActive(false);
+
+            var dock = new GameObject("NavDock", typeof(RectTransform), typeof(Image));
+            dock.transform.SetParent(panel.transform, false);
+            UiLayout.SetAnchors(dock.GetComponent<RectTransform>(), 0f, UiLayout.NavBottomMin, 1f, UiLayout.NavBottomMax);
+            dock.GetComponent<Image>().color = UiLayout.DockFill;
+
             string[] tabs = { "섬", "소환", "파티", "강화", "출정" };
-            HomeTab[] tabIds = { HomeTab.Hub, HomeTab.Summon, HomeTab.Party, HomeTab.Enhance, HomeTab.Stages };
+            navTabButtons.Clear();
             for (var i = 0; i < tabs.Length; i++)
             {
-                var tab = tabIds[i];
-                var b = Button(panel.transform, tabs[i], () => OpenFacility(tab));
+                var tab = navTabIds[i];
+                var b = Button(dock.transform, tabs[i], () => OpenFacility(tab));
                 var rt = b.GetComponent<RectTransform>();
-                rt.anchorMin = new Vector2(i / 5f, 0.01f);
-                rt.anchorMax = new Vector2((i + 1) / 5f, 0.11f);
-                rt.offsetMin = new Vector2(4, 0);
-                rt.offsetMax = new Vector2(-4, 0);
+                rt.anchorMin = new Vector2(i / 5f, 0.06f);
+                rt.anchorMax = new Vector2((i + 1) / 5f, 0.94f);
+                rt.offsetMin = new Vector2(6, 0);
+                rt.offsetMax = new Vector2(-6, 0);
+                b.GetComponent<Image>().color = UiLayout.NavIdle;
+                navTabButtons.Add(b);
             }
 
             return panel;
@@ -335,6 +342,7 @@ namespace StoneSummoner.UI
             if (facilityOverlay != null) facilityOverlay.SetActive(false);
             ClearHomeDynamic();
             RefreshHomeHud();
+            RefreshNavTabs();
         }
 
         void OpenFacility(HomeTab tab)
@@ -346,7 +354,17 @@ namespace StoneSummoner.UI
             }
             homeTab = tab;
             if (facilityOverlay != null) facilityOverlay.SetActive(true);
+            RefreshNavTabs();
             RefreshHome();
+        }
+
+        void RefreshNavTabs()
+        {
+            for (var i = 0; i < navTabButtons.Count; i++)
+            {
+                var active = facilityOverlay != null && facilityOverlay.activeSelf && homeTab == navTabIds[i];
+                navTabButtons[i].GetComponent<Image>().color = active ? UiLayout.NavActive : UiLayout.NavIdle;
+            }
         }
 
         void OnIslandBuilding(IslandBuildingId id)
@@ -402,28 +420,22 @@ namespace StoneSummoner.UI
 
         Text ResChip(Transform parent, string resStem, int index)
         {
+            var iconStem = resStem == "scroll" ? "scroll-mystic" : resStem;
             var go = new GameObject(resStem, typeof(RectTransform), typeof(Image));
             go.transform.SetParent(parent, false);
             var rt = go.GetComponent<RectTransform>();
-            rt.anchorMin = new Vector2(index * 0.25f, 0);
-            rt.anchorMax = new Vector2((index + 1) * 0.25f, 1);
-            rt.offsetMin = new Vector2(4, 4);
-            rt.offsetMax = new Vector2(-4, -4);
-            go.GetComponent<Image>().color = new Color(0, 0, 0, 0.35f);
+            rt.anchorMin = new Vector2(index * 0.25f, 0.08f);
+            rt.anchorMax = new Vector2((index + 1) * 0.25f, 0.92f);
+            rt.offsetMin = new Vector2(6, 0);
+            rt.offsetMax = new Vector2(-6, 0);
+            go.GetComponent<Image>().color = UiLayout.ChipFill;
 
             var ico = ImageChild(go.transform, "ico");
-            ico.rectTransform.anchorMin = new Vector2(0.05f, 0.15f);
-            ico.rectTransform.anchorMax = new Vector2(0.35f, 0.85f);
-            ico.rectTransform.offsetMin = Vector2.zero;
-            ico.rectTransform.offsetMax = Vector2.zero;
-            ArtSprites.Apply(ico, ArtSprites.Res(resStem), Palette.Accent);
+            UiLayout.SetAnchors(ico.rectTransform, 0.06f, 0.18f, 0.34f, 0.82f);
+            ArtSprites.Apply(ico, ArtSprites.Res(iconStem), Palette.Accent);
 
-            var t = Label(go.transform, "0", 26, Palette.UiText, FontStyle.Bold);
-            t.alignment = TextAnchor.MiddleLeft;
-            t.rectTransform.anchorMin = new Vector2(0.38f, 0);
-            t.rectTransform.anchorMax = new Vector2(0.98f, 1);
-            t.rectTransform.offsetMin = Vector2.zero;
-            t.rectTransform.offsetMax = Vector2.zero;
+            var t = UiLayout.LabelAnchored(go.transform, "0", 24, Palette.UiText, FontStyle.Bold,
+                0.36f, 0f, 0.96f, 1f, TextAnchor.MiddleLeft);
             return t;
         }
 
@@ -505,12 +517,9 @@ namespace StoneSummoner.UI
             circleBg.color = new Color(1f, 0.92f, 0.75f, 0.45f);
 
             boardHost = new GameObject("Board", typeof(RectTransform));
-            boardHost.transform.SetParent(panel.transform, false);
+            boardHost.transform.SetParent(circleBg.transform, false);
             var boardRt = boardHost.GetComponent<RectTransform>();
-            boardRt.anchorMin = new Vector2(0.5f, 0.50f);
-            boardRt.anchorMax = new Vector2(0.5f, 0.50f);
-            boardRt.sizeDelta = new Vector2(680, 680);
-            boardRt.anchoredPosition = Vector2.zero;
+            UiLayout.SetAnchors(boardRt, 0.08f, 0.08f, 0.92f, 0.92f);
             RebuildBoard(5);
 
             // Ally lineup (bottom arena)
@@ -529,8 +538,8 @@ namespace StoneSummoner.UI
             var skillBar = new GameObject("SkillBar", typeof(RectTransform));
             skillBar.transform.SetParent(panel.transform, false);
             var sRt = skillBar.GetComponent<RectTransform>();
-            sRt.anchorMin = new Vector2(0.03f, 0.02f);
-            sRt.anchorMax = new Vector2(0.73f, 0.12f);
+            sRt.anchorMin = new Vector2(0.03f, 0.025f);
+            sRt.anchorMax = new Vector2(0.73f, 0.125f);
             sRt.offsetMin = Vector2.zero;
             sRt.offsetMax = Vector2.zero;
             skillButtons.Clear();
@@ -572,8 +581,8 @@ namespace StoneSummoner.UI
                 RefreshBattle();
             });
             var urt = ultButton.GetComponent<RectTransform>();
-            urt.anchorMin = new Vector2(0.75f, 0.02f);
-            urt.anchorMax = new Vector2(0.97f, 0.12f);
+            urt.anchorMin = new Vector2(0.74f, 0.025f);
+            urt.anchorMax = new Vector2(0.97f, 0.125f);
             urt.offsetMin = Vector2.zero;
             urt.offsetMax = Vector2.zero;
             ultButton.GetComponent<Image>().color = new Color(0.55f, 0.38f, 0.12f, 0.95f);
@@ -684,16 +693,22 @@ namespace StoneSummoner.UI
 
         GameObject BuildEnd(Transform parent)
         {
-            var panel = Panel("End", parent, new Color(Palette.Shadow.r, Palette.Shadow.g, Palette.Shadow.b, 0.88f));
-            endTitle = Label(panel.transform, "", 56, Palette.Accent, FontStyle.Bold);
-            endTitle.rectTransform.anchoredPosition = new Vector2(0, 200);
-            endBody = Label(panel.transform, "", 28, Palette.UiText);
-            endBody.rectTransform.anchoredPosition = new Vector2(0, 40);
-            endBody.rectTransform.sizeDelta = new Vector2(900, 200);
-            Button(panel.transform, "홈", () => GameDirector.Instance.ReturnHome())
-                .GetComponent<RectTransform>().anchoredPosition = new Vector2(0, -160);
-            Button(panel.transform, "재전투", () => GameDirector.Instance.RestartBattleFromResult())
-                .GetComponent<RectTransform>().anchoredPosition = new Vector2(0, -300);
+            var panel = Panel("End", parent, UiLayout.ModalScrim);
+            var card = new GameObject("Card", typeof(RectTransform), typeof(Image));
+            card.transform.SetParent(panel.transform, false);
+            UiLayout.SetAnchors(card.GetComponent<RectTransform>(), 0.08f, 0.28f, 0.92f, 0.78f);
+            card.GetComponent<Image>().color = UiLayout.SheetFill;
+
+            endTitle = UiLayout.LabelAnchored(card.transform, "", 52, Palette.Accent, FontStyle.Bold,
+                0.06f, 0.72f, 0.94f, 0.96f);
+            endBody = UiLayout.LabelAnchored(card.transform, "", 26, Palette.UiText, FontStyle.Normal,
+                0.08f, 0.42f, 0.92f, 0.7f);
+
+            var homeBtn = Button(card.transform, "홈", () => GameDirector.Instance.ReturnHome());
+            UiLayout.SetAnchors(homeBtn.GetComponent<RectTransform>(), 0.1f, 0.22f, 0.9f, 0.38f);
+
+            var retryBtn = Button(card.transform, "재전투", () => GameDirector.Instance.RestartBattleFromResult());
+            UiLayout.SetAnchors(retryBtn.GetComponent<RectTransform>(), 0.1f, 0.05f, 0.9f, 0.2f);
             return panel;
         }
 
@@ -746,6 +761,31 @@ namespace StoneSummoner.UI
             foreach (var go in homeDynamic)
                 if (go != null) Destroy(go);
             homeDynamic.Clear();
+            if (homeList?.Content != null)
+            {
+                for (var i = homeList.Content.childCount - 1; i >= 0; i--)
+                    Destroy(homeList.Content.GetChild(i).gameObject);
+            }
+            if (homeStaticRoot != null)
+            {
+                for (var i = homeStaticRoot.childCount - 1; i >= 0; i--)
+                    Destroy(homeStaticRoot.GetChild(i).gameObject);
+            }
+            if (homeFooter != null)
+            {
+                for (var i = homeFooter.childCount - 1; i >= 0; i--)
+                    Destroy(homeFooter.GetChild(i).gameObject);
+                homeFooter.gameObject.SetActive(false);
+            }
+            if (homeList != null) homeList.Scroll.gameObject.SetActive(false);
+            if (homeStaticRoot != null) homeStaticRoot.gameObject.SetActive(false);
+        }
+
+        void SetSheetListMode(bool list)
+        {
+            if (homeList != null) homeList.Scroll.gameObject.SetActive(list);
+            if (homeStaticRoot != null) homeStaticRoot.gameObject.SetActive(!list);
+            if (homeFooter != null) homeFooter.gameObject.SetActive(!list);
         }
 
         void RefreshHomeHud()
@@ -781,6 +821,7 @@ namespace StoneSummoner.UI
 
             ClearHomeDynamic();
             var island = GameDirector.Instance.Island;
+            RefreshNavTabs();
             switch (homeTab)
             {
                 case HomeTab.Summon:
@@ -803,41 +844,41 @@ namespace StoneSummoner.UI
         void FillSimpleSheet(string title, string artStem)
         {
             homeTitle.text = title;
-            var art = ImageChild(homeBody, "art");
+            SetSheetListMode(false);
+            homeFooter.gameObject.SetActive(false);
+            var art = ImageChild(homeStaticRoot, "art");
             homeDynamic.Add(art.gameObject);
-            art.rectTransform.anchorMin = new Vector2(0.2f, 0.25f);
-            art.rectTransform.anchorMax = new Vector2(0.8f, 0.9f);
+            UiLayout.SetAnchors(art.rectTransform, 0.12f, 0.08f, 0.88f, 0.96f);
             ArtSprites.Apply(art, ArtSprites.Hub(artStem), Palette.UiPanel);
         }
 
         void FillWish(IslandState island)
         {
             homeTitle.text = "소원의 사당";
-            var art = ImageChild(homeBody, "art");
+            SetSheetListMode(false);
+            homeFooter.gameObject.SetActive(true);
+            var art = ImageChild(homeStaticRoot, "art");
             homeDynamic.Add(art.gameObject);
-            art.rectTransform.anchorMin = new Vector2(0.2f, 0.35f);
-            art.rectTransform.anchorMax = new Vector2(0.8f, 0.95f);
+            UiLayout.SetAnchors(art.rectTransform, 0.12f, 0.12f, 0.88f, 0.98f);
             ArtSprites.Apply(art, ArtSprites.Hub("bldg-wish"), Palette.UiPanel);
 
-            var wish = Button(homeBody, "소원", () =>
+            var wish = Button(homeFooter, "소원", () =>
             {
                 GameDirector.Instance.StatusMessage = island.TryWish() ? "+200 · +1" : "";
                 RefreshHome();
             });
             homeDynamic.Add(wish.gameObject);
-            PlaceBottomAction(wish.GetComponent<RectTransform>(), 0);
-            var wrt = wish.GetComponent<RectTransform>();
-            wrt.anchorMin = new Vector2(0.2f, 0.05f);
-            wrt.anchorMax = new Vector2(0.8f, 0.22f);
+            PlaceFooterAction(wish.GetComponent<RectTransform>(), 0, 1);
         }
 
         void FillSummon(IslandState island)
         {
             homeTitle.text = homeTab == HomeTab.Shop ? "상점" : "소환";
-            var preview = ImageChild(homeBody, "preview");
+            SetSheetListMode(false);
+            homeFooter.gameObject.SetActive(true);
+            var preview = ImageChild(homeStaticRoot, "preview");
             homeDynamic.Add(preview.gameObject);
-            preview.rectTransform.anchorMin = new Vector2(0.2f, 0.35f);
-            preview.rectTransform.anchorMax = new Vector2(0.8f, 0.95f);
+            UiLayout.SetAnchors(preview.rectTransform, 0.1f, 0.06f, 0.9f, 0.98f);
             var last = island.Roster.Owned.Count > 0 ? island.Roster.Owned[island.Roster.Owned.Count - 1] : null;
             ArtSprites.Apply(preview,
                 homeTab == HomeTab.Shop
@@ -845,18 +886,19 @@ namespace StoneSummoner.UI
                     : (last != null ? ArtSprites.Portrait(last.Def.ArtKey) : ArtSprites.Hub("bldg-summon")),
                 Palette.UiPanel);
 
-            var buy = Button(homeBody, "", () =>
+            var buy = Button(homeFooter, "", () =>
             {
                 GameDirector.Instance.StatusMessage = GameDirector.Instance.TryBuyScroll();
                 RefreshHome();
             });
             homeDynamic.Add(buy.gameObject);
-            PlaceBottomAction(buy.GetComponent<RectTransform>(), 0);
+            var buySlots = homeTab == HomeTab.Shop ? 1 : 2;
+            PlaceFooterAction(buy.GetComponent<RectTransform>(), 0, buySlots);
             DecorateCostButton(buy, "스크롤", "gold", IslandState.ScrollGoldCost);
 
             if (homeTab == HomeTab.Shop) return;
 
-            var sum = Button(homeBody, "소환", () =>
+            var sum = Button(homeFooter, "", () =>
             {
                 var before = island.Roster.Owned.Count;
                 GameDirector.Instance.StatusMessage = GameDirector.Instance.TrySummon();
@@ -868,137 +910,94 @@ namespace StoneSummoner.UI
                 RefreshHome();
             });
             homeDynamic.Add(sum.gameObject);
-            PlaceBottomAction(sum.GetComponent<RectTransform>(), 1);
+            PlaceFooterAction(sum.GetComponent<RectTransform>(), 1, 2);
             DecorateCostButton(sum, "소환", "scroll", 1);
         }
 
         void FillParty(IslandState island)
         {
             homeTitle.text = "파티";
-            var i = 0;
+            SetSheetListMode(true);
             foreach (var m in island.Roster.Owned)
             {
-                if (i >= 8) break;
                 var uid = m.Uid;
-                var row = new GameObject(uid, typeof(RectTransform), typeof(Image), typeof(Button));
-                row.transform.SetParent(homeBody, false);
-                homeDynamic.Add(row);
-                var rt = row.GetComponent<RectTransform>();
-                rt.anchorMin = new Vector2(0, 1f - (i + 1) * 0.12f);
-                rt.anchorMax = new Vector2(1, 1f - i * 0.12f);
-                rt.offsetMin = new Vector2(0, 4);
-                rt.offsetMax = new Vector2(0, -4);
+                var rowRt = homeList.AddRow(uid);
+                homeDynamic.Add(rowRt.gameObject);
+                var row = rowRt.gameObject;
                 var inParty = island.Roster.PartyUids.Contains(uid);
-                row.GetComponent<Image>().color = inParty
-                    ? new Color(0.2f, 0.35f, 0.2f, 0.85f)
-                    : new Color(0.08f, 0.06f, 0.12f, 0.75f);
+                row.GetComponent<Image>().color = inParty ? UiLayout.RowParty : UiLayout.RowFill;
 
                 var portrait = ImageChild(row.transform, "p");
-                portrait.rectTransform.anchorMin = new Vector2(0.02f, 0.1f);
-                portrait.rectTransform.anchorMax = new Vector2(0.18f, 0.9f);
+                UiLayout.SetAnchors(portrait.rectTransform, 0.02f, 0.12f, 0.16f, 0.88f);
                 ArtSprites.Apply(portrait, ArtSprites.Portrait(m.Def.ArtKey), Palette.UiPanel);
 
-                var label = Label(row.transform,
+                UiLayout.LabelAnchored(row.transform,
                     $"{(inParty ? "[P] " : "")}{m.Def.Name} {m.Def.Stars}★ Lv{m.Level}",
-                    24, Palette.UiText, FontStyle.Bold);
-                label.alignment = TextAnchor.MiddleLeft;
-                label.rectTransform.anchorMin = new Vector2(0.22f, 0);
-                label.rectTransform.anchorMax = new Vector2(0.98f, 1);
+                    24, Palette.UiText, FontStyle.Bold, 0.18f, 0f, 0.98f, 1f, TextAnchor.MiddleLeft);
 
                 row.GetComponent<Button>().onClick.AddListener(() =>
                 {
                     island.Roster.ToggleParty(uid);
                     RefreshHome();
                 });
-                i++;
             }
         }
 
         void FillEnhance(IslandState island)
         {
             homeTitle.text = "강화";
-            var i = 0;
+            SetSheetListMode(true);
             foreach (var m in island.Roster.Owned)
             {
-                if (i >= 8) break;
                 var uid = m.Uid;
-                var row = new GameObject(uid, typeof(RectTransform), typeof(Image), typeof(Button));
-                row.transform.SetParent(homeBody, false);
-                homeDynamic.Add(row);
-                var rt = row.GetComponent<RectTransform>();
-                rt.anchorMin = new Vector2(0, 1f - (i + 1) * 0.12f);
-                rt.anchorMax = new Vector2(1, 1f - i * 0.12f);
-                rt.offsetMin = new Vector2(0, 4);
-                rt.offsetMax = new Vector2(0, -4);
-                row.GetComponent<Image>().color = new Color(0.08f, 0.06f, 0.12f, 0.75f);
+                var rowRt = homeList.AddRow(uid);
+                homeDynamic.Add(rowRt.gameObject);
+                var row = rowRt.gameObject;
+                row.GetComponent<Image>().color = UiLayout.RowFill;
 
                 var portrait = ImageChild(row.transform, "p");
-                portrait.rectTransform.anchorMin = new Vector2(0.02f, 0.1f);
-                portrait.rectTransform.anchorMax = new Vector2(0.18f, 0.9f);
+                UiLayout.SetAnchors(portrait.rectTransform, 0.02f, 0.12f, 0.16f, 0.88f);
                 ArtSprites.Apply(portrait, ArtSprites.Portrait(m.Def.ArtKey), Palette.UiPanel);
 
-                var label = Label(row.transform, $"{m.Def.Name} Lv{m.Level} → {m.Level + 1}", 22, Palette.UiText);
-                label.alignment = TextAnchor.MiddleLeft;
-                label.rectTransform.anchorMin = new Vector2(0.2f, 0);
-                label.rectTransform.anchorMax = new Vector2(0.62f, 1);
+                UiLayout.LabelAnchored(row.transform, $"{m.Def.Name} Lv{m.Level} → {m.Level + 1}", 22, Palette.UiText,
+                    FontStyle.Normal, 0.18f, 0f, 0.58f, 1f, TextAnchor.MiddleLeft);
 
-                var cost = ImageChild(row.transform, "cost");
-                cost.rectTransform.anchorMin = new Vector2(0.64f, 0.25f);
-                cost.rectTransform.anchorMax = new Vector2(0.74f, 0.75f);
-                ArtSprites.Apply(cost, ArtSprites.Res("gold"), Palette.Accent);
-                var ct = Label(row.transform, IslandState.EnhanceGoldCost.ToString(), 22, Palette.UiText, FontStyle.Bold);
-                ct.rectTransform.anchorMin = new Vector2(0.74f, 0);
-                ct.rectTransform.anchorMax = new Vector2(0.98f, 1);
+                UiLayout.ApplyResCostChip(row.transform, "gold", IslandState.EnhanceGoldCost, 0.62f, 0.22f, 0.96f, 0.78f);
 
                 row.GetComponent<Button>().onClick.AddListener(() =>
                 {
                     GameDirector.Instance.StatusMessage = GameDirector.Instance.TryEnhance(uid);
                     RefreshHome();
                 });
-                i++;
             }
         }
 
         void FillStages(IslandState island)
         {
             homeTitle.text = homeTab == HomeTab.Dojo ? "진문 수련장" : "출정";
+            SetSheetListMode(true);
             var stages = StageCatalog.All;
             var start = Mathf.Max(0, island.ClearedStageIndex);
-            var shown = 0;
-            for (var i = start; i < stages.Count && shown < 7; i++)
+            for (var i = start; i < stages.Count; i++)
             {
                 var idx = i;
                 var st = stages[i];
                 var unlocked = island.IsStageUnlocked(idx);
-                var row = new GameObject(st.id, typeof(RectTransform), typeof(Image), typeof(Button));
-                row.transform.SetParent(homeBody, false);
-                homeDynamic.Add(row);
-                var rt = row.GetComponent<RectTransform>();
-                rt.anchorMin = new Vector2(0, 1f - (shown + 1) * 0.13f);
-                rt.anchorMax = new Vector2(1, 1f - shown * 0.13f);
-                rt.offsetMin = new Vector2(0, 4);
-                rt.offsetMax = new Vector2(0, -4);
+                var rowRt = homeList.AddRow(st.id, 120f);
+                homeDynamic.Add(rowRt.gameObject);
+                var row = rowRt.gameObject;
                 row.GetComponent<Image>().color = unlocked
                     ? new Color(0.12f, 0.1f, 0.18f, 0.85f)
                     : new Color(0.05f, 0.05f, 0.08f, 0.7f);
 
                 var bg = ImageChild(row.transform, "bgico");
-                bg.rectTransform.anchorMin = new Vector2(0.02f, 0.1f);
-                bg.rectTransform.anchorMax = new Vector2(0.18f, 0.9f);
+                UiLayout.SetAnchors(bg.rectTransform, 0.02f, 0.12f, 0.16f, 0.88f);
                 ArtSprites.Apply(bg, ArtSprites.BattleBg(st.battleBg), Palette.UiPanel);
 
-                var label = Label(row.transform, $"{st.name}  [{st.boardSize}×{st.boardSize}]", 22, Palette.UiText, FontStyle.Bold);
-                label.alignment = TextAnchor.MiddleLeft;
-                label.rectTransform.anchorMin = new Vector2(0.2f, 0.35f);
-                label.rectTransform.anchorMax = new Vector2(0.78f, 1);
+                UiLayout.LabelAnchored(row.transform, $"{st.name}  [{st.boardSize}×{st.boardSize}]", 22, Palette.UiText,
+                    FontStyle.Bold, 0.18f, 0.38f, 0.72f, 1f, TextAnchor.MiddleLeft);
 
-                var eIco = ImageChild(row.transform, "e");
-                eIco.rectTransform.anchorMin = new Vector2(0.8f, 0.25f);
-                eIco.rectTransform.anchorMax = new Vector2(0.88f, 0.75f);
-                ArtSprites.Apply(eIco, ArtSprites.Res("energy"), Palette.Accent);
-                var et = Label(row.transform, st.energy.ToString(), 22, Palette.UiText, FontStyle.Bold);
-                et.rectTransform.anchorMin = new Vector2(0.88f, 0);
-                et.rectTransform.anchorMax = new Vector2(0.99f, 1);
+                UiLayout.ApplyResCostChip(row.transform, "energy", st.energy, 0.74f, 0.28f, 0.96f, 0.72f);
 
                 var id = st.id;
                 row.GetComponent<Button>().interactable = unlocked;
@@ -1008,14 +1007,16 @@ namespace StoneSummoner.UI
                     if (GameLoop.Instance.State != RunState.Battle)
                         RefreshHome();
                 });
-                shown++;
             }
         }
 
-        void PlaceBottomAction(RectTransform rt, int index)
+        void PlaceFooterAction(RectTransform rt, int index, int count)
         {
-            rt.anchorMin = new Vector2(0.05f + index * 0.45f, 0.02f);
-            rt.anchorMax = new Vector2(0.45f + index * 0.45f, 0.18f);
+            var pad = 0.03f;
+            var w = (1f - pad * 2f) / Mathf.Max(1, count);
+            var minX = pad + index * w;
+            rt.anchorMin = new Vector2(minX + w * 0.04f, 0.12f);
+            rt.anchorMax = new Vector2(minX + w * 0.96f, 0.88f);
             rt.offsetMin = Vector2.zero;
             rt.offsetMax = Vector2.zero;
         }
@@ -1023,16 +1024,10 @@ namespace StoneSummoner.UI
         void DecorateCostButton(Button btn, string label, string res, int amount)
         {
             foreach (Transform c in btn.transform) Destroy(c.gameObject);
-            var t = Label(btn.transform, label, 24, Palette.UiText, FontStyle.Bold);
-            t.rectTransform.anchorMin = new Vector2(0.05f, 0.5f);
-            t.rectTransform.anchorMax = new Vector2(0.5f, 1f);
-            var ico = ImageChild(btn.transform, "c");
-            ico.rectTransform.anchorMin = new Vector2(0.52f, 0.2f);
-            ico.rectTransform.anchorMax = new Vector2(0.68f, 0.8f);
-            ArtSprites.Apply(ico, ArtSprites.Res(res), Palette.Accent);
-            var n = Label(btn.transform, amount.ToString(), 24, Palette.UiText, FontStyle.Bold);
-            n.rectTransform.anchorMin = new Vector2(0.7f, 0);
-            n.rectTransform.anchorMax = new Vector2(0.98f, 1);
+            UiLayout.LabelAnchored(btn.transform, label, 24, Palette.UiText, FontStyle.Bold,
+                0.06f, 0.1f, 0.46f, 0.9f, TextAnchor.MiddleLeft);
+            var resStem = res == "scroll" ? "scroll-mystic" : res;
+            UiLayout.ApplyResCostChip(btn.transform, resStem, amount, 0.5f, 0.14f, 0.94f, 0.86f);
         }
 
         void RefreshBattle()

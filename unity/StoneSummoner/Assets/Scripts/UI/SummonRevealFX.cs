@@ -19,48 +19,57 @@ namespace StoneSummoner.UI
         Image flash;
         Text titleText;
         Text subText;
+        Button confirmBtn;
         Coroutine routine;
         System.Action onClosed;
 
         public void Init(Transform parent)
         {
-            root = new GameObject("SummonRevealOverlay", typeof(RectTransform), typeof(Image), typeof(Button));
+            root = new GameObject("SummonRevealOverlay", typeof(RectTransform), typeof(Image));
             root.transform.SetParent(parent, false);
-            var rt = root.GetComponent<RectTransform>();
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.offsetMin = Vector2.zero;
-            rt.offsetMax = Vector2.zero;
+            UiLayout.Stretch(root.GetComponent<RectTransform>());
 
             backdrop = root.GetComponent<Image>();
-            backdrop.color = new Color(0.027f, 0.02f, 0.047f, 0.65f);
-            root.GetComponent<Button>().onClick.AddListener(Close);
+            backdrop.color = UiLayout.ModalScrim;
+            root.AddComponent<Button>().onClick.AddListener(() => { });
 
-            // Rotating summon circle
-            circle = MakeImage(root.transform, "Circle", new Vector2(0.08f, 0.25f), new Vector2(0.92f, 0.78f));
+            circle = MakeImage(root.transform, "Circle", new Vector2(0.1f, 0.32f), new Vector2(0.9f, 0.76f));
             ArtSprites.Apply(circle, ArtSprites.Hub("summon-circle"), new Color(0.9f, 0.75f, 0.35f, 0.35f));
             circle.raycastTarget = false;
 
-            // Star-tier aura glow behind monster
-            aura = MakeImage(root.transform, "Aura", new Vector2(0.18f, 0.32f), new Vector2(0.82f, 0.72f));
+            aura = MakeImage(root.transform, "Aura", new Vector2(0.2f, 0.36f), new Vector2(0.8f, 0.72f));
             aura.raycastTarget = false;
 
-            // Monster portrait
-            portrait = MakeImage(root.transform, "Portrait", new Vector2(0.14f, 0.30f), new Vector2(0.86f, 0.76f));
+            portrait = MakeImage(root.transform, "Portrait", new Vector2(0.16f, 0.34f), new Vector2(0.84f, 0.74f));
             portrait.raycastTarget = false;
 
-            titleText = MakeLabel(root.transform, "", 48, Palette.Accent, FontStyle.Bold,
-                new Vector2(0.08f, 0.19f), new Vector2(0.92f, 0.28f));
-            subText = MakeLabel(root.transform, "", 28, Palette.UiText, FontStyle.Bold,
-                new Vector2(0.1f, 0.13f), new Vector2(0.9f, 0.20f));
+            titleText = MakeLabel(root.transform, "", 44, Palette.Accent, FontStyle.Bold,
+                new Vector2(0.08f, 0.26f), new Vector2(0.92f, 0.33f));
+            subText = MakeLabel(root.transform, "", 26, Palette.UiText, FontStyle.Bold,
+                new Vector2(0.1f, 0.21f), new Vector2(0.9f, 0.27f));
 
-            // Full-screen flash on top
             flash = MakeImage(root.transform, "Flash", Vector2.zero, Vector2.one);
             flash.preserveAspect = false;
             flash.color = new Color(1, 1, 1, 0);
             flash.raycastTarget = false;
 
+            confirmBtn = MakeConfirmButton(root.transform);
+            confirmBtn.onClick.AddListener(Close);
+
             root.SetActive(false);
+        }
+
+        static Button MakeConfirmButton(Transform parent)
+        {
+            var go = new GameObject("Confirm", typeof(RectTransform), typeof(Image), typeof(Button));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            UiLayout.SetAnchors(rt, 0.18f, 0.06f, 0.82f, 0.14f);
+            go.GetComponent<Image>().color = new Color(0.55f, 0.38f, 0.12f, 0.96f);
+            var btn = go.GetComponent<Button>();
+            UiLayout.LabelAnchored(go.transform, "확인", 30, Palette.UiText, FontStyle.Bold,
+                0f, 0f, 1f, 1f);
+            return btn;
         }
 
         public void Play(OwnedMonster monster, System.Action closed = null)
@@ -69,6 +78,7 @@ namespace StoneSummoner.UI
             onClosed = closed;
             root.transform.SetAsLastSibling();
             root.SetActive(true);
+            if (confirmBtn != null) confirmBtn.gameObject.SetActive(false);
             if (routine != null) StopCoroutine(routine);
             routine = StartCoroutine(PlayRoutine(monster));
         }
@@ -106,7 +116,6 @@ namespace StoneSummoner.UI
             subText.text = "";
             flash.color = new Color(1, 1, 1, 0);
 
-            // Phase 1: Charge — circle spins up and scales in
             var chargeDur = 0.55f;
             var t = 0f;
             while (t < chargeDur)
@@ -121,7 +130,6 @@ namespace StoneSummoner.UI
                 yield return null;
             }
 
-            // Phase 2: Burst flash + elastic portrait pop
             flash.color = new Color(tierColor.r * 0.4f + 0.6f, tierColor.g * 0.4f + 0.6f, tierColor.b * 0.4f + 0.6f, 0.92f);
             portrait.color = Color.white;
             titleText.text = def.Name;
@@ -134,7 +142,6 @@ namespace StoneSummoner.UI
             {
                 t += Time.unscaledDeltaTime;
                 var p = Mathf.Clamp01(t / popDur);
-                // Overshoot elastic curve
                 var s = p < 0.7f
                     ? Mathf.Lerp(0.2f, 1.14f, p / 0.7f)
                     : Mathf.Lerp(1.14f, 1.0f, (p - 0.7f) / 0.3f);
@@ -146,8 +153,8 @@ namespace StoneSummoner.UI
 
             portrait.rectTransform.localScale = Vector3.one;
             flash.color = new Color(1, 1, 1, 0);
+            if (confirmBtn != null) confirmBtn.gameObject.SetActive(true);
 
-            // Idle slow spin while player admires the summon
             while (root.activeSelf)
             {
                 circle.rectTransform.Rotate(0f, 0f, -24f * Time.unscaledDeltaTime);
@@ -159,9 +166,9 @@ namespace StoneSummoner.UI
 
         static Color TierColor(int stars)
         {
-            if (stars >= 5) return new Color(1.0f, 0.84f, 0.28f, 1f); // Gold
-            if (stars == 4) return new Color(0.76f, 0.48f, 1.0f, 1f); // Violet
-            return new Color(0.55f, 0.85f, 1.0f, 1f);                 // Sky
+            if (stars >= 5) return new Color(1.0f, 0.84f, 0.28f, 1f);
+            if (stars == 4) return new Color(0.76f, 0.48f, 1.0f, 1f);
+            return new Color(0.55f, 0.85f, 1.0f, 1f);
         }
 
         static Image MakeImage(Transform parent, string name, Vector2 min, Vector2 max)
@@ -180,23 +187,7 @@ namespace StoneSummoner.UI
 
         static Text MakeLabel(Transform parent, string text, int size, Color color, FontStyle style, Vector2 min, Vector2 max)
         {
-            var go = new GameObject("Label", typeof(RectTransform), typeof(Text));
-            go.transform.SetParent(parent, false);
-            var t = go.GetComponent<Text>();
-            t.text = text;
-            t.fontSize = size;
-            t.color = color;
-            t.fontStyle = style;
-            t.alignment = TextAnchor.MiddleCenter;
-            t.raycastTarget = false;
-            t.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            if (t.font == null) t.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-            var rt = t.rectTransform;
-            rt.anchorMin = min;
-            rt.anchorMax = max;
-            rt.offsetMin = Vector2.zero;
-            rt.offsetMax = Vector2.zero;
-            return t;
+            return UiLayout.LabelAnchored(parent, text, size, color, style, min.x, min.y, max.x, max.y);
         }
     }
 }
