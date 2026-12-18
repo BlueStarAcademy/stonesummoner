@@ -86,3 +86,8 @@ unity/**/AssetStoreTools/
 # Unity must not write .meta into web art via junction
 apps/web/public/art/**/*.meta
 
+
+# Local Unity launch logs
+unity/editor-launch.log
+unity/**/editor-launch.log
+
